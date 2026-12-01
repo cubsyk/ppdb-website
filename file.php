@@ -10,6 +10,14 @@ if ($f === '' || strpos($f, '..') !== false || !str_starts_with($f, 'uploads/'))
 }
 $abs = __DIR__ . '/' . $f;
 if (!file_exists($abs) || !is_file($abs)) { http_response_code(404); exit('Not found'); }
+$info = getimagesize($abs);
+
+if ($info === false) {
+    exit('File ditemukan, tetapi bukan gambar yang valid.');
+}
+
+echo 'Format: ' . $info['mime'];
+exit;
 
 // Admin boleh semua; orang_tua hanya milik sendiri
 if ($user['role'] !== 'admin') {
