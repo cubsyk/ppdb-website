@@ -37,7 +37,7 @@ foreach ($candidates as $path) {
     }
 }
 
-/* 2. Fallback dari Database (Solusi permanen untuk Wasmer) */
+/* 2. Ambil dari Database (Permanen di Wasmer) */
 try {
     $stmt = $pdo->prepare("SELECT file_data, mime_type, path_file FROM dokumen WHERE path_file = ? OR path_file LIKE ? LIMIT 1");
     $stmt->execute([$f, '%' . basename($f)]);
@@ -60,7 +60,7 @@ try {
         };
         header('Content-Type: ' . $mime);
         header('Content-Length: ' . strlen($row['file_data']));
-        readfile('data://application/octet-stream;base64,' . base64_encode($row['file_data']));
+        echo $row['file_data'];
         exit;
     }
 } catch (Throwable $e) {
