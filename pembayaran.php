@@ -18,7 +18,14 @@ $pendaftaran = $stmt->fetch();
 if (!$pendaftaran) { flash('success','Fitur ini hanya tersedia untuk pendaftar yang diterima.'); redirect('dashboard.php'); }
 $pid = $pendaftaran['id'];
 
-$bayar = $pdo->prepare('SELECT * FROM pembayaran WHERE pendaftaran_id=? ORDER BY id DESC LIMIT 1');
+/* Otomatis tambah kolom penyimpanan database agar aman di Wasmer */
+try {
+    $pdo->exec("ALTER TABLE pembayaran ADD COLUMN file_data LONGBLOB NULL, ADD COLUMN mime_type VARCHAR(100) NULL");
+} catch (Throwable $e) {
+    // Abaikan jika kolom sudah ada
+}
+
+$bayar = $pdo->prepare('SELECT id, pendaftaran_id, jenis, nominal, nama_pengirim, bukti_file, catatan, status, catatan_admin FROM pembayaran WHERE pendaftaran_id=? ORDER BY id DESC LIMIT 1');
 $bayar->execute([$pid]);
 $pembayaran = $bayar->fetch();
 
@@ -47,38 +54,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (!$pembayaran || $pembayaran['statu
         if (!$errors) {
             $ext = $allowed[$mime];
             $namaFile = 'bayar_' . $pid . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+            $rawBytes = file_get_contents($file['tmp_name']);
+
             $uploadDir = __DIR__ . '/uploads/';
-            if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-            if (move_uploaded_file($file['tmp_name'], $uploadDir . $namaFile)) {
+            if (!is_dir($uploadDir)) @mkdir($uploadDir, 0755, true);
+            @move_uploaded_file($file['tmp_name'], $uploadDir . $namaFile);
+
+            if ($rawBytes !== false) {
                 if ($pembayaran && $pembayaran['status'] === 'ditolak') {
-                    // Update pembayaran yang ditolak
                     $pdo->prepare(
                         'UPDATE pembayaran
-                        SET nominal = ?, nama_pengirim = ?, bukti_file = ?,
-                            catatan = ?, status = ?, catatan_admin = NULL, updated_at = NOW()
-                        WHERE pendaftaran_id = ?'
+                         SET nominal = ?, nama_pengirim = ?, bukti_file = ?, file_data = ?, mime_type = ?,
+                             catatan = ?, status = ?, catatan_admin = NULL, updated_at = NOW()
+                         WHERE pendaftaran_id = ?'
                     )->execute([
                         $nominal,
                         $namaPengirim,
                         'uploads/' . $namaFile,
+                        $rawBytes,
+                        $mime,
                         $catatan ?: null,
                         'menunggu',
                         $pid
                     ]);
                     flash('success','Bukti pembayaran berhasil diupload ulang. Menunggu konfirmasi admin.');
                 } else {
-                    // Insert pembayaran baru
-                    $pdo->prepare('INSERT INTO pembayaran (pendaftaran_id,jenis,nominal,nama_pengirim,bukti_file,catatan) VALUES (?,?,?,?,?,?)')
-                        ->execute([$pid,'daftar_ulang',$nominal,$namaPengirim,'uploads/'.$namaFile,$catatan?:null]);
+                    $pdo->prepare('INSERT INTO pembayaran (pendaftaran_id, jenis, nominal, nama_pengirim, bukti_file, file_data, mime_type, catatan) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+                        ->execute([$pid, 'daftar_ulang', $nominal, $namaPengirim, 'uploads/' . $namaFile, $rawBytes, $mime, $catatan ?: null]);
                     flash('success','Bukti pembayaran berhasil diunggah. Menunggu konfirmasi admin.');
                 }
                 redirect('dashboard.php');
-            } else { $errors[] = 'Gagal menyimpan file.'; }
+            } else {
+                $errors[] = 'Gagal membaca file bukti transfer.';
+            }
         }
     }
 }
 
-// Tahapan (sama seperti dashboard)
 $stepLabels = ['Formulir', 'Verifikasi', 'Hasil Seleksi', 'Daftar Ulang', 'Terdaftar'];
 $stepActive = 3;
 $stepDoneUpTo = 2;
@@ -103,7 +115,8 @@ if (!function_exists('ppdb_icon')) {
     }
 }
 
-$pageTitle = 'Upload Bukti Pembayaran - TK Harapan Bunda'; $activePage = 'dashboard';
+$pageTitle = 'Upload Bukti Pembayaran - TK Harapan Bunda';
+$activePage = 'dashboard';
 require __DIR__ . '/includes/header.php';
 ?>
 <style>
@@ -129,7 +142,6 @@ require __DIR__ . '/includes/header.php';
 .ppdb h1, .ppdb h2, .ppdb h3 { font-family: 'Fraunces', Georgia, serif; font-weight: 600; letter-spacing: -0.01em; }
 .ppdb .icon { width: 1em; height: 1em; stroke: currentColor; stroke-width: 1.75; fill: none; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.15em; }
 
-/* Intro */
 .ppdb-dashboard-intro { padding: 30px 0 4px; background: var(--paper); }
 .ppdb-dashboard-intro__inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .ppdb-dashboard-intro__text { min-width: 0; }
@@ -145,7 +157,6 @@ require __DIR__ . '/includes/header.php';
 }
 .ppdb-dashboard-intro__icon .icon { width: 22px; height: 22px; }
 
-/* Hero: kartu pelajar */
 .ppdb-hero {
     display: flex; justify-content: space-between; align-items: flex-start; gap: 20px;
     background: var(--chalk); color: #F3F0E6; border-radius: 18px;
@@ -167,7 +178,6 @@ require __DIR__ . '/includes/header.php';
 .ppdb-stamp--green { background: var(--leaf-soft); color: #2c5a3a; }
 .ppdb-stamp--berry { background: var(--berry-soft); color: #8a2d2d; }
 
-/* Stepper */
 .ppdb-steps {
     display: flex; margin: 26px 0 24px; padding: 0; list-style: none;
     border: 1px solid var(--paper-line); background: var(--paper); border-radius: 14px; overflow: hidden;
@@ -186,7 +196,6 @@ require __DIR__ . '/includes/header.php';
 .ppdb-step--active .ppdb-step__label { color: var(--ink); font-weight: 700; }
 .ppdb-step__dot .icon { width: 14px; height: 14px; }
 
-/* Catatan */
 .ppdb-note {
     display: flex; gap: 14px; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px;
     border: 1px solid var(--paper-line); background: var(--paper);
@@ -198,7 +207,6 @@ require __DIR__ . '/includes/header.php';
 .ppdb-note p { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--ink); }
 .ppdb-note ul { margin: 0; padding-left: 18px; font-size: 14.5px; line-height: 1.7; }
 
-/* Kwitansi / panel */
 .ppdb-receipt { background: #fff; border: 1px solid var(--paper-line); border-radius: 14px; padding: 24px; margin-bottom: 16px; }
 .ppdb-receipt__head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
 .ppdb-receipt__head h3 { font-size: 18px; margin: 0; }
@@ -213,7 +221,6 @@ require __DIR__ . '/includes/header.php';
 .ppdb-rows--big strong { font-family: 'Fraunces', Georgia, serif; font-size: 17px; }
 .ppdb-account { font-family: 'Fraunces', Georgia, serif; font-size: 24px; letter-spacing: .04em; color: var(--chalk); }
 
-/* Form */
 .ppdb-form { background: #fff; border: 1.5px solid var(--paper-line); border-radius: 14px; padding: 28px; margin-bottom: 16px; }
 .ppdb-form h3 { font-size: 19px; margin: 0 0 4px; }
 .ppdb-form > p { color: var(--muted); font-size: 14.5px; margin: 0 0 22px; line-height: 1.6; }
@@ -243,7 +250,6 @@ require __DIR__ . '/includes/header.php';
 }
 .ppdb-btn--outline { background: transparent; color: var(--chalk); border: 1.5px solid var(--paper-line); }
 
-/* CTA */
 .ppdb-cta {
     border: 1.5px solid var(--paper-line); border-radius: 14px; padding: 26px; text-align: center;
     margin-bottom: 16px; background: #fff;
@@ -252,10 +258,6 @@ require __DIR__ . '/includes/header.php';
 .ppdb-cta h3 { font-size: 19px; margin: 12px 0 8px; }
 .ppdb-cta p { color: var(--muted); font-size: 14.5px; margin: 0 0 18px; line-height: 1.6; }
 .ppdb-cta__actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-.ppdb-waiting {
-    display: inline-flex; align-items: center; gap: 8px; background: var(--amber-soft); color: #8a5c0a;
-    padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 14px;
-}
 
 @media (max-width: 640px) {
     .ppdb-dashboard-intro { padding-top: 23px; }
@@ -272,7 +274,6 @@ require __DIR__ . '/includes/header.php';
 </style>
 
 <div class="ppdb">
-
 <section class="ppdb-dashboard-intro">
     <div class="container ppdb-dashboard-intro__inner">
         <div class="ppdb-dashboard-intro__text">
@@ -287,8 +288,6 @@ require __DIR__ . '/includes/header.php';
 </section>
 
 <div class="container section">
-
-    <!-- Kartu pelajar -->
     <div class="ppdb-hero">
         <div>
             <p class="ppdb-hero__field-label">Nomor pendaftaran</p>
@@ -303,7 +302,6 @@ require __DIR__ . '/includes/header.php';
         </span>
     </div>
 
-    <!-- Tahapan -->
     <ul class="ppdb-steps">
         <?php foreach ($stepLabels as $i => $lbl):
             $cls = '';
@@ -329,17 +327,13 @@ require __DIR__ . '/includes/header.php';
             <div>
                 <h4>Periksa kembali isian Anda</h4>
                 <ul>
-                    <?php foreach ($errors as $err): ?>
-                        <li><?= e($err) ?></li>
-                    <?php endforeach; ?>
+                    <?php foreach ($errors as $err): ?><li><?= e($err) ?></li><?php endforeach; ?>
                 </ul>
             </div>
         </div>
     <?php endif; ?>
 
     <?php if ($sudahKirim): ?>
-
-        <!-- Status pembayaran -->
         <div class="ppdb-receipt">
             <div class="ppdb-receipt__head">
                 <h3>Status Pembayaran</h3>
@@ -377,9 +371,7 @@ require __DIR__ . '/includes/header.php';
                 </div>
             <?php endif; ?>
         </div>
-
     <?php else: ?>
-
         <?php if ($pembayaran && $pembayaran['status'] === 'ditolak'): ?>
             <div class="ppdb-note ppdb-note--error">
                 <svg class="icon" viewBox="0 0 24 24"><?= ppdb_icon('x') ?></svg>
@@ -391,7 +383,6 @@ require __DIR__ . '/includes/header.php';
             </div>
         <?php endif; ?>
 
-        <!-- Informasi rekening -->
         <div class="ppdb-receipt">
             <div class="ppdb-receipt__head">
                 <h3>Informasi Pembayaran</h3>
@@ -409,7 +400,6 @@ require __DIR__ . '/includes/header.php';
             </ul>
         </div>
 
-        <!-- Form upload -->
         <form method="post" enctype="multipart/form-data" class="ppdb-form">
             <h3>Upload Bukti Transfer</h3>
             <p>Isi data transfer dan unggah buktinya agar admin bisa memverifikasi.</p>
@@ -445,10 +435,7 @@ require __DIR__ . '/includes/header.php';
                 <a class="ppdb-btn ppdb-btn--outline" href="dashboard.php">Kembali ke Dashboard</a>
             </div>
         </form>
-
     <?php endif; ?>
-
 </div>
-
 </div>
 <?php require __DIR__ . '/includes/footer.php'; ?>
