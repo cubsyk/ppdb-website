@@ -369,8 +369,8 @@ require __DIR__ . '/../includes/header.php';
                             $boxClass = $st === 'valid' ? 'is-valid' : ($st === 'tidak_valid' ? 'is-invalid' : '');
                             $badgeColor = $st === 'valid' ? '#3F7E52' : ($st === 'tidak_valid' ? '#B23C3C' : '#C6820E');
                             $badgeText = $st === 'valid' ? '✓ Valid' : ($st === 'tidak_valid' ? '✕ Tidak Valid' : 'Menunggu Dicek');
-                            $fileUrl = '../file.php?f=' . urlencode($dok['path_file']);
-                            $isPdf = str_ends_with(strtolower($dok['path_file']), '.pdf');
+                            $fileUrl = '/file.php?f=' . urlencode($dok['path_file']);
+                            $isPdf = strtolower(pathinfo($dok['path_file'], PATHINFO_EXTENSION)) === 'pdf';
                             ?>
                             <div class="doc-box <?= $boxClass ?>">
                                 <div>
@@ -384,7 +384,15 @@ require __DIR__ . '/../includes/header.php';
                                 </div>
 
                                 <div>
-                                    <button type="button" class="btn-preview" onclick="bukaModalDok('<?= e($dok['jenis']) ?>', '<?= $fileUrl ?>', <?= $isPdf ? 'true' : 'false' ?>)">
+                                    <button
+                                        type="button"
+                                        class="btn-preview"
+                                        onclick="bukaModalDok(
+                                            <?= htmlspecialchars(json_encode($dok['jenis']), ENT_QUOTES, 'UTF-8') ?>,
+                                            <?= htmlspecialchars(json_encode($fileUrl), ENT_QUOTES, 'UTF-8') ?>,
+                                            <?= $isPdf ? 'true' : 'false' ?>
+                                        )"
+                                    >
                                         Lihat Dokumen
                                     </button>
 
@@ -555,12 +563,27 @@ require __DIR__ . '/../includes/header.php';
 <script>
 function bukaModalDok(judul, url, isPdf) {
     document.getElementById('modalDokJudul').textContent = judul;
+
     const body = document.getElementById('modalDokKonten');
+    body.innerHTML = '';
+
     if (isPdf) {
-        body.innerHTML = '<iframe src="' + url + '"></iframe>';
+        const iframe = document.createElement('iframe');
+        iframe.src = url;
+        iframe.title = judul;
+        body.appendChild(iframe);
     } else {
-        body.innerHTML = '<img src="' + url + '" alt="' + judul + '">';
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = judul;
+
+        img.onerror = function () {
+            body.innerHTML = '<p style="color:white;padding:30px">Foto gagal dimuat. Periksa file dokumen atau akses penyimpanan.</p>';
+        };
+
+        body.appendChild(img);
     }
+
     document.getElementById('modalPreviewDok').classList.add('active');
 }
 
