@@ -6,1017 +6,288 @@ $cssBase = '../';
 require __DIR__ . '/../includes/auth.php';
 require_admin();
 
-$search = trim($_GET['q'] ?? '');
+/* Pastikan kolom tahun_ajaran tersedia di tabel pendaftaran */
+try {
+    $pdo->exec("ALTER TABLE pendaftaran ADD COLUMN tahun_ajaran VARCHAR(20) NULL");
+} catch (Throwable $e) {
+    // Abaikan jika sudah ada
+}
+
+/* Ambil tahun ajaran aktif dari pengaturan */
+$cfgRaw = [];
+try {
+    $cfgRaw = $pdo->query("SELECT kunci, nilai FROM pengaturan_ppdb")->fetchAll(PDO::FETCH_KEY_PAIR);
+} catch (Throwable $e) {}
+$tahunAktif = $cfgRaw['tahun_ajaran'] ?? '2026/2027';
+
+/* Isi otomatis data lama yang tahun_ajaran-nya masih kosong */
+$pdo->prepare("UPDATE pendaftaran SET tahun_ajaran = ? WHERE tahun_ajaran IS NULL OR tahun_ajaran = ''")->execute([$tahunAktif]);
+
+/* Daftar tahun ajaran yang tersedia */
+$tahunList = $pdo->query("SELECT DISTINCT tahun_ajaran FROM pendaftaran WHERE tahun_ajaran IS NOT NULL AND tahun_ajaran != '' ORDER BY tahun_ajaran DESC")->fetchAll(PDO::FETCH_COLUMN);
+if (!in_array($tahunAktif, $tahunList, true)) {
+    array_unshift($tahunList, $tahunAktif);
+}
+
+$filterTahun  = trim($_GET['tahun'] ?? $tahunAktif);
 $filterStatus = trim($_GET['status'] ?? '');
-$filterTgl = trim($_GET['tgl'] ?? '');
+$cari         = trim($_GET['q'] ?? '');
 
-$page = max(1, (int)($_GET['page'] ?? 1));
-$perPage = 15;
-$offset = ($page - 1) * $perPage;
+/* Hitung rekap per tahun ajaran yang dipilih */
+$rekapStmt = $pdo->prepare("
+    SELECT
+        COUNT(*) AS total,
+        SUM(status = 'menunggu_verifikasi') AS menunggu,
+        SUM(status = 'perlu_perbaikan') AS perbaikan,
+        SUM(status = 'terverifikasi') AS terverifikasi,
+        SUM(status IN ('diterima', 'siswa_terdaftar')) AS diterima,
+        SUM(status = 'tidak_diterima') AS ditolak
+    FROM pendaftaran
+    WHERE (? = 'semua' OR tahun_ajaran = ?)
+");
+$rekapStmt->execute([$filterTahun, $filterTahun]);
+$rekap = $rekapStmt->fetch();
 
-
-/*
-|--------------------------------------------------------------------------
-| Filter
-|--------------------------------------------------------------------------
-*/
-$where = '1=1';
+/* Query daftar siswa */
+$sql = "
+    SELECT p.*, cs.nama_lengkap, cs.jenis_kelamin, ot.nama_ayah, ot.nama_ibu, ot.no_hp_ayah, ot.no_hp_ibu, u.nama AS nama_user
+    FROM pendaftaran p
+    LEFT JOIN calon_siswa cs ON cs.pendaftaran_id = p.id
+    LEFT JOIN orang_tua ot ON ot.pendaftaran_id = p.id
+    LEFT JOIN users u ON u.id = p.user_id
+    WHERE 1=1
+";
 $params = [];
 
-if ($search !== '') {
-    $where .= '
-        AND (
-            cs.nama_lengkap LIKE ?
-            OR cs.nama_panggilan LIKE ?
-            OR p.nomor_pendaftaran LIKE ?
-            OR u.nama LIKE ?
-            OR u.email LIKE ?
-        )
-    ';
-
-    $keyword = "%{$search}%";
-
-    $params[] = $keyword;
-    $params[] = $keyword;
-    $params[] = $keyword;
-    $params[] = $keyword;
-    $params[] = $keyword;
+if ($filterTahun !== '' && $filterTahun !== 'semua') {
+    $sql .= " AND p.tahun_ajaran = ?";
+    $params[] = $filterTahun;
 }
-
 if ($filterStatus !== '') {
-    $where .= ' AND p.status = ?';
+    $sql .= " AND p.status = ?";
     $params[] = $filterStatus;
 }
-
-if ($filterTgl !== '') {
-    $where .= ' AND DATE(p.tanggal_daftar) = ?';
-    $params[] = $filterTgl;
+if ($cari !== '') {
+    $sql .= " AND (p.nomor_pendaftaran LIKE ? OR cs.nama_lengkap LIKE ? OR u.nama LIKE ?)";
+    $params[] = "%$cari%";
+    $params[] = "%$cari%";
+    $params[] = "%$cari%";
 }
 
+$sql .= " ORDER BY p.created_at DESC";
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+$rows = $stmt->fetchAll();
 
-/*
-|--------------------------------------------------------------------------
-| Hitung total
-|--------------------------------------------------------------------------
-*/
-$countStmt = $pdo->prepare("
-    SELECT COUNT(*)
-    FROM pendaftaran p
-    LEFT JOIN calon_siswa cs
-        ON cs.pendaftaran_id = p.id
-    LEFT JOIN users u
-        ON u.id = p.user_id
-    WHERE {$where}
-");
-
-$countStmt->execute($params);
-
-$total = (int)$countStmt->fetchColumn();
-
-$totalPages = max(
-    1,
-    (int)ceil($total / $perPage)
-);
-
-
-/*
-|--------------------------------------------------------------------------
-| Data pendaftar
-|--------------------------------------------------------------------------
-*/
-$rows = $pdo->prepare("
-    SELECT
-        p.*,
-        cs.nama_lengkap,
-        cs.nama_panggilan,
-        u.nama AS nama_user,
-        u.email AS email_user
-    FROM pendaftaran p
-    LEFT JOIN calon_siswa cs
-        ON cs.pendaftaran_id = p.id
-    LEFT JOIN users u
-        ON u.id = p.user_id
-    WHERE {$where}
-    ORDER BY p.updated_at DESC
-    LIMIT {$perPage}
-    OFFSET {$offset}
-");
-
-$rows->execute($params);
-
-$pendaftar = $rows->fetchAll();
-
-
-/*
-|--------------------------------------------------------------------------
-| Status yang tersedia
-|--------------------------------------------------------------------------
-*/
-$statuses = [
-    'draft',
-    'menunggu_verifikasi',
-    'perlu_perbaikan',
-    'terverifikasi',
-    'diterima',
-    'tidak_diterima',
-    'daftar_tunggu',
-    'daftar_ulang',
-    'siswa_terdaftar'
-];
-
-
-/*
-|--------------------------------------------------------------------------
-| Warna status
-|--------------------------------------------------------------------------
-*/
-$statusClasses = [
-    'draft' => 'draft',
-    'menunggu_verifikasi' => 'menunggu',
-    'perlu_perbaikan' => 'perbaikan',
-    'terverifikasi' => 'terverifikasi',
-    'diterima' => 'diterima',
-    'tidak_diterima' => 'ditolak',
-    'daftar_tunggu' => 'tunggu',
-    'daftar_ulang' => 'daftar-ulang',
-    'siswa_terdaftar' => 'terdaftar'
-];
-
-
-$pageTitle = 'Data Pendaftar - Admin';
+$pageTitle = 'Data Pendaftar & Rekap - Admin';
 $activePage = 'admin';
 
 require __DIR__ . '/../includes/header.php';
 ?>
 
 <style>
-    .ppdb-admin-list {
-        --paper: #FBF7EF;
-        --paper-line: #E7DFCE;
-        --chalk: #2F4538;
-        --leaf: #3E5A48;
-        --ink: #262A20;
-        --muted: #6B7060;
+.ppdb-rekap-page { padding: 28px 0 70px; background: #FBF7EF; min-height: calc(100vh - 90px); }
+.ppdb-rekap-page .container { max-width: 1180px; }
 
-        --green: #3F7E52;
-        --soft-green: #E7F1E4;
+.rekap-topbar {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    flex-wrap: wrap; margin-bottom: 20px;
+}
+.btn-back-rekap {
+    display: inline-flex; align-items: center; gap: 7px; padding: 10px 15px;
+    border: 1px solid #E7DFCE; border-radius: 11px; background: #fff;
+    color: #2F4538; font-size: 14px; font-weight: 800; text-decoration: none;
+}
+.btn-print-rekap {
+    display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px;
+    border: 0; border-radius: 11px; background: #2F4538; color: #fff;
+    font-size: 14px; font-weight: 800; cursor: pointer;
+}
+.btn-print-rekap:hover { background: #3E5A48; }
 
-        --amber: #C6820E;
-        --soft-amber: #FBF0DC;
+.rekap-hero { margin-bottom: 20px; }
+.rekap-hero h1 { margin: 0; font-family: 'Fraunces', Georgia, serif; font-size: clamp(26px, 4vw, 36px); color: #2F4538; }
+.rekap-hero p { margin: 5px 0 0; color: #6B7060; font-size: 14px; }
 
-        --berry: #B23C3C;
-        --soft-berry: #F8E7E4;
+/* Kartu Rekapitulasi */
+.rekap-summary-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 20px;
+}
+.rekap-box {
+    background: #FFFDF8; border: 1px solid #E2DAC8; border-radius: 15px; padding: 16px;
+}
+.rekap-box small { display: block; font-size: 12px; font-weight: 700; color: #6B7060; margin-bottom: 6px; }
+.rekap-box strong { font-family: 'Fraunces', Georgia, serif; font-size: 26px; color: #2F4538; }
 
-        --blue: #35618A;
-        --soft-blue: #E5EEF5;
+/* Bar Filter */
+.filter-bar {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+    background: #FFFDF8; border: 1px solid #E2DAC8; border-radius: 16px;
+    padding: 16px; margin-bottom: 18px;
+}
+.filter-bar select, .filter-bar input {
+    padding: 10px 13px; border: 1.5px solid #DCD3C0; border-radius: 10px;
+    background: #fff; font-size: 14px; color: #262A20;
+}
+.filter-bar button {
+    padding: 10px 18px; border: 0; border-radius: 10px;
+    background: #E1552E; color: #fff; font-size: 14px; font-weight: 800; cursor: pointer;
+}
+
+.rekap-card { background: #fff; border: 1px solid #E2DAC8; border-radius: 18px; overflow: hidden; }
+.rekap-table-wrap { overflow-x: auto; }
+.rekap-table { width: 100%; border-collapse: collapse; }
+.rekap-table th {
+    padding: 13px 16px; background: #F7F2E7; border-bottom: 1px solid #E7DFCE;
+    color: #6B7060; font-size: 11px; font-weight: 800; text-transform: uppercase; text-align: left;
+}
+.rekap-table td { padding: 13px 16px; border-bottom: 1px solid #EFE9DA; font-size: 13.5px; color: #262A20; }
+
+.print-header-only { display: none; }
+
+@media (max-width: 850px) {
+    .rekap-summary-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* MODE CETAK / PRINT */
+@media print {
+    header, footer, .rekap-topbar, .filter-bar, .col-aksi { display: none !important; }
+    .ppdb-rekap-page { background: #fff !important; padding: 0 !important; }
+    .print-header-only {
+        display: block !important; text-align: center; margin-bottom: 18px;
+        border-bottom: 2px solid #222; padding-bottom: 12px;
     }
-
-    .ppdb-admin-list {
-        min-height: calc(100vh - 100px);
-        background: var(--paper);
-        padding: 28px 0 60px;
-    }
-
-    .ppdb-admin-list .container {
-        max-width: 1200px;
-    }
-
-
-    /* =========================================================
-       HERO
-       ========================================================= */
-
-    .admin-list-hero {
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 20px;
-        margin-bottom: 20px;
-    }
-
-    .admin-list-eyebrow {
-        display: block;
-        margin-bottom: 6px;
-        color: var(--green);
-        font-size: 11px;
-        font-weight: 900;
-        letter-spacing: .1em;
-        text-transform: uppercase;
-    }
-
-    .admin-list-hero h1 {
-        margin: 0;
-        color: var(--chalk);
-        font-family: 'Fraunces', Georgia, serif;
-        font-size: clamp(30px, 4vw, 40px);
-        line-height: 1.1;
-    }
-
-    .admin-list-hero p {
-        margin: 8px 0 0;
-        color: var(--muted);
-        font-size: 14px;
-        line-height: 1.5;
-    }
-
-    .admin-list-total {
-        padding: 12px 16px;
-        border: 1px solid var(--paper-line);
-        border-radius: 13px;
-        background: #fff;
-        color: var(--chalk);
-        font-size: 13px;
-        font-weight: 800;
-        white-space: nowrap;
-    }
-
-
-    /* =========================================================
-       BACK
-       ========================================================= */
-
-    .admin-list-back {
-        margin-bottom: 17px;
-    }
-
-    .admin-list-back a {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        padding: 9px 13px;
-        border: 1px solid var(--paper-line);
-        border-radius: 11px;
-        background: #fff;
-        color: var(--chalk);
-        font-size: 13px;
-        font-weight: 800;
-        text-decoration: none;
-        transition: .2s ease;
-    }
-
-    .admin-list-back a:hover {
-        border-color: var(--chalk);
-        transform: translateY(-1px);
-    }
-
-
-    /* =========================================================
-       FILTER
-       ========================================================= */
-
-    .admin-filter {
-        display: grid;
-        grid-template-columns: minmax(220px, 1.4fr) minmax(180px, .8fr) 170px auto auto;
-        gap: 9px;
-        align-items: center;
-        padding: 15px;
-        margin-bottom: 18px;
-
-        border: 1px solid var(--paper-line);
-        border-radius: 17px;
-        background: #fff;
-        box-shadow: 0 5px 18px rgba(47,69,56,.04);
-    }
-
-    .admin-filter input,
-    .admin-filter select {
-        width: 100%;
-        box-sizing: border-box;
-        min-height: 42px;
-        padding: 9px 12px;
-
-        border: 1px solid var(--paper-line);
-        border-radius: 11px;
-        background: var(--paper);
-
-        color: var(--ink);
-        font-family: inherit;
-        font-size: 13px;
-        outline: none;
-    }
-
-    .admin-filter input:focus,
-    .admin-filter select:focus {
-        border-color: var(--leaf);
-        box-shadow: 0 0 0 3px rgba(62,90,72,.08);
-    }
-
-    .admin-filter .filter-btn {
-        min-height: 42px;
-        padding: 9px 17px;
-        border: 0;
-        border-radius: 11px;
-
-        background: var(--chalk);
-        color: #fff;
-
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 800;
-        cursor: pointer;
-
-        transition: .2s ease;
-    }
-
-    .admin-filter .filter-btn:hover {
-        background: var(--leaf);
-    }
-
-    .admin-filter .reset-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-
-        min-height: 42px;
-        padding: 9px 15px;
-
-        border: 1px solid var(--paper-line);
-        border-radius: 11px;
-
-        background: #fff;
-        color: var(--chalk);
-
-        font-size: 12px;
-        font-weight: 800;
-        text-decoration: none;
-    }
-
-    .admin-filter .reset-btn:hover {
-        border-color: var(--chalk);
-    }
-
-
-    /* =========================================================
-       TABLE CARD
-       ========================================================= */
-
-    .admin-table-card {
-        overflow: hidden;
-
-        border: 1px solid var(--paper-line);
-        border-radius: 18px;
-        background: #fff;
-
-        box-shadow: 0 5px 18px rgba(47,69,56,.04);
-    }
-
-    .admin-table-head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 15px;
-
-        padding: 18px 20px;
-        border-bottom: 1px solid var(--paper-line);
-    }
-
-    .admin-table-head h2 {
-        margin: 0;
-        color: var(--chalk);
-        font-family: 'Fraunces', Georgia, serif;
-        font-size: 20px;
-    }
-
-    .admin-table-head span {
-        color: var(--muted);
-        font-size: 12px;
-    }
-
-
-    /* =========================================================
-       TABLE
-       ========================================================= */
-
-    .admin-table-wrap {
-        overflow-x: auto;
-    }
-
-    .admin-table {
-        width: 100%;
-        min-width: 900px;
-        border-collapse: collapse;
-    }
-
-    .admin-table th {
-        padding: 12px 14px;
-
-        background: var(--paper);
-
-        border-bottom: 1px solid var(--paper-line);
-
-        color: var(--muted);
-        font-size: 10px;
-        font-weight: 900;
-        letter-spacing: .07em;
-        text-transform: uppercase;
-        text-align: left;
-        white-space: nowrap;
-    }
-
-    .admin-table td {
-        padding: 14px;
-
-        border-bottom: 1px solid #F0EBDD;
-
-        color: var(--ink);
-        font-size: 13px;
-        vertical-align: middle;
-    }
-
-    .admin-table tbody tr:last-child td {
-        border-bottom: 0;
-    }
-
-    .admin-table tbody tr {
-        transition: .15s ease;
-    }
-
-    .admin-table tbody tr:hover {
-        background: #FCFAF5;
-    }
-
-    .row-number {
-        color: var(--muted);
-        font-size: 12px;
-        font-weight: 800;
-    }
-
-    .registration-number {
-        color: var(--chalk);
-        font-weight: 900;
-        white-space: nowrap;
-    }
-
-    .student-name {
-        color: var(--ink);
-        font-weight: 800;
-    }
-
-    .student-callname {
-        display: block;
-        margin-top: 3px;
-        color: var(--muted);
-        font-size: 11px;
-    }
-
-    .parent-name {
-        color: var(--ink);
-        font-weight: 700;
-    }
-
-    .program-name {
-        color: var(--leaf);
-        font-weight: 800;
-    }
-
-    .date-text {
-        color: var(--muted);
-        white-space: nowrap;
-        font-size: 12px;
-    }
-
-
-    /* =========================================================
-       STATUS BADGE
-       ========================================================= */
-
-    .admin-status {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-
-        padding: 6px 10px;
-
-        border-radius: 999px;
-
-        font-size: 10px;
-        font-weight: 900;
-        white-space: nowrap;
-    }
-
-    .admin-status::before {
-        content: "";
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: currentColor;
-    }
-
-    .status-draft {
-        color: #6B7060;
-        background: #F1F0EA;
-    }
-
-    .status-menunggu {
-        color: var(--amber);
-        background: var(--soft-amber);
-    }
-
-    .status-perbaikan {
-        color: var(--berry);
-        background: var(--soft-berry);
-    }
-
-    .status-terverifikasi {
-        color: var(--blue);
-        background: var(--soft-blue);
-    }
-
-    .status-diterima {
-        color: var(--green);
-        background: var(--soft-green);
-    }
-
-    .status-ditolak {
-        color: var(--berry);
-        background: var(--soft-berry);
-    }
-
-    .status-tunggu {
-        color: var(--blue);
-        background: var(--soft-blue);
-    }
-
-    .status-daftar-ulang {
-        color: var(--amber);
-        background: var(--soft-amber);
-    }
-
-    .status-terdaftar {
-        color: var(--green);
-        background: var(--soft-green);
-    }
-
-
-    /* =========================================================
-       DETAIL BUTTON
-       ========================================================= */
-
-    .detail-link {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-
-        padding: 8px 13px;
-
-        border: 1px solid var(--paper-line);
-        border-radius: 10px;
-
-        background: #fff;
-        color: var(--chalk);
-
-        font-size: 11px;
-        font-weight: 900;
-        text-decoration: none;
-
-        transition: .2s ease;
-    }
-
-    .detail-link:hover {
-        background: var(--chalk);
-        border-color: var(--chalk);
-        color: #fff;
-        transform: translateY(-1px);
-    }
-
-
-    /* =========================================================
-       EMPTY
-       ========================================================= */
-
-    .admin-empty {
-        padding: 55px 20px;
-        text-align: center;
-    }
-
-    .admin-empty-icon {
-        width: 48px;
-        height: 48px;
-        margin: 0 auto 12px;
-
-        display: flex;
-        align-items: center;
-        justify-content: center;
-
-        border-radius: 14px;
-        background: var(--soft-green);
-        color: var(--leaf);
-    }
-
-    .admin-empty-icon svg {
-        width: 23px;
-        height: 23px;
-    }
-
-    .admin-empty strong {
-        display: block;
-        color: var(--chalk);
-        font-family: 'Fraunces', Georgia, serif;
-        font-size: 18px;
-    }
-
-    .admin-empty p {
-        margin: 5px 0 0;
-        color: var(--muted);
-        font-size: 12px;
-    }
-
-
-    /* =========================================================
-       PAGINATION
-       ========================================================= */
-
-    .admin-pagination {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        flex-wrap: wrap;
-
-        margin-top: 18px;
-    }
-
-    .admin-pagination a {
-        min-width: 36px;
-        height: 36px;
-        box-sizing: border-box;
-
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-
-        padding: 0 10px;
-
-        border: 1px solid var(--paper-line);
-        border-radius: 10px;
-
-        background: #fff;
-        color: var(--chalk);
-
-        font-size: 12px;
-        font-weight: 900;
-        text-decoration: none;
-
-        transition: .2s ease;
-    }
-
-    .admin-pagination a:hover {
-        border-color: var(--chalk);
-    }
-
-    .admin-pagination a.active {
-        border-color: var(--chalk);
-        background: var(--chalk);
-        color: #fff;
-    }
-
-
-    /* =========================================================
-       RESPONSIVE
-       ========================================================= */
-
-    @media (max-width: 900px) {
-        .admin-filter {
-            grid-template-columns: 1fr 1fr;
-        }
-
-        .admin-filter input[name="q"] {
-            grid-column: 1 / -1;
-        }
-    }
-
-    @media (max-width: 600px) {
-
-        .ppdb-admin-list {
-            padding-top: 20px;
-        }
-
-        .admin-list-hero {
-            align-items: flex-start;
-            flex-direction: column;
-        }
-
-        .admin-list-total {
-            width: 100%;
-            box-sizing: border-box;
-        }
-
-        .admin-filter {
-            grid-template-columns: 1fr;
-            padding: 12px;
-        }
-
-        .admin-filter input[name="q"] {
-            grid-column: auto;
-        }
-
-        .admin-filter .filter-btn,
-        .admin-filter .reset-btn {
-            width: 100%;
-        }
-
-        .admin-table-head {
-            align-items: flex-start;
-            flex-direction: column;
-        }
-    }
+    .rekap-hero { display: none !important; }
+    .rekap-box { border: 1px solid #999 !important; box-shadow: none !important; }
+    .rekap-card { border: 1px solid #999 !important; border-radius: 0 !important; }
+    .rekap-table th, .rekap-table td { border: 1px solid #999 !important; padding: 8px !important; font-size: 12px !important; }
+}
 </style>
 
-
-<div class="ppdb-admin-list">
-
+<section class="ppdb-rekap-page">
     <div class="container">
 
-        <!-- HERO -->
-        <section class="admin-list-hero">
-
-            <div>
-                <span class="admin-list-eyebrow">
-                    Dashboard Admin
-                </span>
-
-                <h1>Data Pendaftar</h1>
-
-                <p>
-                    Kelola dan periksa seluruh data pendaftaran PPDB.
-                </p>
-            </div>
-
-            <div class="admin-list-total">
-                <?= $total ?> pendaftar
-            </div>
-
-        </section>
-
-
-        <!-- BACK -->
-        <div class="admin-list-back">
-            <a href="index.php">
-                <span>&larr;</span>
-                Kembali ke Dashboard
-            </a>
+        <div class="print-header-only">
+            <h2 style="margin:0;">LAPORAN REKAPITULASI PENDAFTARAN PESERTA DIDIK BARU (PPDB)</h2>
+            <h3 style="margin:4px 0;">TK HARAPAN BUNDA</h3>
+            <p style="margin:4px 0 0; font-size:13px;">
+                Tahun Ajaran: <strong><?= e($filterTahun === 'semua' ? 'Semua Tahun Ajaran' : $filterTahun) ?></strong>
+                · Dicetak pada: <?= date('d/m/Y H:i') ?> WIB
+            </p>
         </div>
 
+        <div class="rekap-topbar">
+            <a href="index.php" class="btn-back-rekap">&larr; Kembali ke Dashboard</a>
+            <button type="button" class="btn-print-rekap" onclick="window.print()">🖨 Cetak Laporan Rekap</button>
+        </div>
 
-        <!-- FILTER -->
-        <form method="get" class="admin-filter">
+        <div class="rekap-hero">
+            <h1>Data Pendaftar & Rekap Tahunan</h1>
+            <p>Filter berdasarkan tahun ajaran untuk melihat rekap jumlah siswa dan mencetak laporan.</p>
+        </div>
 
-            <input
-                type="search"
-                name="q"
-                value="<?= e($search) ?>"
-                placeholder="Cari nama, nomor pendaftaran, atau email..."
-            >
+        <!-- RINGKASAN REKAP -->
+        <div class="rekap-summary-grid">
+            <div class="rekap-box">
+                <small>Total Pendaftar</small>
+                <strong><?= (int)$rekap['total'] ?></strong>
+            </div>
+            <div class="rekap-box">
+                <small>Menunggu Verifikasi</small>
+                <strong style="color:#C6820E;"><?= (int)$rekap['menunggu'] ?></strong>
+            </div>
+            <div class="rekap-box">
+                <small>Terverifikasi (Siap Bayar)</small>
+                <strong style="color:#35618A;"><?= (int)$rekap['terverifikasi'] ?></strong>
+            </div>
+            <div class="rekap-box">
+                <small>Diterima (Lunas)</small>
+                <strong style="color:#3F7E52;"><?= (int)$rekap['diterima'] ?></strong>
+            </div>
+            <div class="rekap-box">
+                <small>Tidak Diterima</small>
+                <strong style="color:#B23C3C;"><?= (int)$rekap['ditolak'] ?></strong>
+            </div>
+        </div>
 
-            <select name="status">
-
-                <option value="">
-                    Semua Status
-                </option>
-
-                <?php foreach ($statuses as $s): ?>
-
-                    <option
-                        value="<?= e($s) ?>"
-                        <?= $filterStatus === $s ? 'selected' : '' ?>
-                    >
-                        <?= e(status_label($s)) ?>
-                    </option>
-
+        <!-- FILTER TAHUN AJARAN & STATUS -->
+        <form method="get" class="filter-bar">
+            <select name="tahun" onchange="this.form.submit()">
+                <option value="semua" <?= $filterTahun === 'semua' ? 'selected' : '' ?>>Semua Tahun Ajaran</option>
+                <?php foreach ($tahunList as $th): ?>
+                    <option value="<?= e($th) ?>" <?= $filterTahun === $th ? 'selected' : '' ?>>Tahun Ajaran <?= e($th) ?></option>
                 <?php endforeach; ?>
-
             </select>
 
-            <input
-                type="date"
-                name="tgl"
-                value="<?= e($filterTgl) ?>"
-            >
+            <select name="status" onchange="this.form.submit()">
+                <option value="">Semua Status</option>
+                <option value="menunggu_verifikasi" <?= $filterStatus === 'menunggu_verifikasi' ? 'selected' : '' ?>>Menunggu Verifikasi</option>
+                <option value="perlu_perbaikan" <?= $filterStatus === 'perlu_perbaikan' ? 'selected' : '' ?>>Perlu Perbaikan</option>
+                <option value="terverifikasi" <?= $filterStatus === 'terverifikasi' ? 'selected' : '' ?>>Terverifikasi (Siap Bayar)</option>
+                <option value="diterima" <?= $filterStatus === 'diterima' ? 'selected' : '' ?>>Diterima</option>
+                <option value="tidak_diterima" <?= $filterStatus === 'tidak_diterima' ? 'selected' : '' ?>>Tidak Diterima</option>
+            </select>
 
-            <button
-                class="filter-btn"
-                type="submit"
-            >
-                Terapkan
-            </button>
-
-            <a
-                class="reset-btn"
-                href="pendaftar.php"
-            >
-                Reset
-            </a>
-
+            <input type="text" name="q" value="<?= e($cari) ?>" placeholder="Cari nama anak / no. daftar...">
+            <button type="submit">Tampilkan</button>
         </form>
 
-
-        <!-- TABLE -->
-        <section class="admin-table-card">
-
-            <div class="admin-table-head">
-
-                <div>
-                    <h2>Daftar Pendaftar</h2>
-                </div>
-
-                <span>
-                    Menampilkan <?= count($pendaftar) ?> dari <?= $total ?> data
-                </span>
-
-            </div>
-
-
-            <div class="admin-table-wrap">
-
-                <table class="admin-table">
-
+        <!-- TABEL DATA -->
+        <div class="rekap-card">
+            <div class="rekap-table-wrap">
+                <table class="rekap-table">
                     <thead>
                         <tr>
-                            <th>#</th>
-                            <th>No. Pendaftaran</th>
-                            <th>Calon Siswa</th>
-                            <th>Orang Tua</th>
+                            <th>No</th>
+                            <th>No. Daftar</th>
+                            <th>Tahun Ajaran</th>
+                            <th>Nama Lengkap Anak</th>
+                            <th>L/P</th>
                             <th>Program</th>
-                            <th>Tanggal Daftar</th>
+                            <th>Orang Tua / HP</th>
                             <th>Status</th>
-                            <th>Aksi</th>
+                            <th class="col-aksi" style="text-align:right;">Aksi</th>
                         </tr>
                     </thead>
-
                     <tbody>
-
-                    <?php foreach ($pendaftar as $i => $r): ?>
-
-                        <?php
-                        $badgeClass = $statusClasses[$r['status'] ?? 'draft']
-                            ?? 'draft';
-                        ?>
-
-                        <tr>
-
-                            <td>
-                                <span class="row-number">
-                                    <?= $offset + $i + 1 ?>
-                                </span>
-                            </td>
-
-                            <td>
-                                <span class="registration-number">
-                                    <?= e($r['nomor_pendaftaran'] ?? '-') ?>
-                                </span>
-                            </td>
-
-                            <td>
-
-                                <span class="student-name">
-                                    <?= e($r['nama_lengkap'] ?? '-') ?>
-                                </span>
-
-                                <?php if (!empty($r['nama_panggilan'])): ?>
-
-                                    <span class="student-callname">
-                                        Panggilan:
-                                        <?= e($r['nama_panggilan']) ?>
-                                    </span>
-
-                                <?php endif; ?>
-
-                            </td>
-
-                            <td>
-                                <span class="parent-name">
-                                    <?= e($r['nama_user'] ?? '-') ?>
-                                </span>
-                            </td>
-
-                            <td>
-                                <span class="program-name">
-                                    <?= e($r['program'] ?? '-') ?>
-                                </span>
-                            </td>
-
-                            <td>
-                                <span class="date-text">
-                                    <?= !empty($r['tanggal_daftar'])
-                                        ? date(
-                                            'd/m/Y',
-                                            strtotime($r['tanggal_daftar'])
-                                        )
-                                        : '-' ?>
-                                </span>
-                            </td>
-
-                            <td>
-
-                                <span
-                                    class="admin-status status-<?= e($badgeClass) ?>"
-                                >
-                                    <?= e(status_label($r['status'] ?? 'draft')) ?>
-                                </span>
-
-                            </td>
-
-                            <td>
-
-                                <a
-                                    class="detail-link"
-                                    href="detail.php?id=<?= (int)$r['id'] ?>"
-                                >
-                                    Detail
-                                </a>
-
-                            </td>
-
-                        </tr>
-
-                    <?php endforeach; ?>
-
-
-                    <?php if (!$pendaftar): ?>
-
-                        <tr>
-
-                            <td colspan="8">
-
-                                <div class="admin-empty">
-
-                                    <div class="admin-empty-icon">
-
-                                        <svg
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            stroke-width="1.8"
-                                        >
-                                            <circle
-                                                cx="11"
-                                                cy="11"
-                                                r="7"
-                                            />
-
-                                            <path d="m20 20-4-4"/>
-                                        </svg>
-
-                                    </div>
-
-                                    <strong>
-                                        Data tidak ditemukan
-                                    </strong>
-
-                                    <p>
-                                        Coba ubah kata pencarian atau filter
-                                        yang digunakan.
-                                    </p>
-
-                                </div>
-
-                            </td>
-
-                        </tr>
-
+                    <?php if (!$rows): ?>
+                        <tr><td colspan="9" style="text-align:center; padding:32px; color:#6B7060;">Tidak ada data pendaftar pada filter ini.</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($rows as $idx => $r): ?>
+                            <?php
+                            $stLabel = match ($r['status']) {
+                                'menunggu_verifikasi' => 'Menunggu Verifikasi',
+                                'perlu_perbaikan'     => 'Perlu Perbaikan',
+                                'terverifikasi'       => 'Terverifikasi (Siap Bayar)',
+                                'diterima', 'siswa_terdaftar' => 'Diterima',
+                                'tidak_diterima'      => 'Tidak Diterima',
+                                default               => ucfirst((string)$r['status']),
+                            };
+                            ?>
+                            <tr>
+                                <td><?= $idx + 1 ?></td>
+                                <td><strong><?= e($r['nomor_pendaftaran']) ?></strong></td>
+                                <td><?= e($r['tahun_ajaran'] ?? '-') ?></td>
+                                <td><strong><?= e($r['nama_lengkap'] ?? '-') ?></strong></td>
+                                <td><?= ($r['jenis_kelamin'] ?? '') === 'Laki-laki' ? 'L' : (($r['jenis_kelamin'] ?? '') === 'Perempuan' ? 'P' : '-') ?></td>
+                                <td><?= e($r['program'] ?? '-') ?></td>
+                                <td>
+                                    <?= e($r['nama_ibu'] ?: ($r['nama_ayah'] ?: ($r['nama_user'] ?? '-'))) ?><br>
+                                    <small style="color:#6B7060;"><?= e($r['no_hp_ibu'] ?: ($r['no_hp_ayah'] ?? '-')) ?></small>
+                                </td>
+                                <td><strong><?= e($stLabel) ?></strong></td>
+                                <td class="col-aksi" style="text-align:right;">
+                                    <a href="detail.php?id=<?= (int)$r['id'] ?>" style="padding:7px 12px; border-radius:8px; background:#2F4538; color:#fff; font-size:12px; font-weight:800; text-decoration:none;">Periksa</a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
                     <?php endif; ?>
-
                     </tbody>
-
                 </table>
-
             </div>
-
-        </section>
-
-
-        <!-- PAGINATION -->
-        <?php if ($totalPages > 1): ?>
-
-            <div class="admin-pagination">
-
-                <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-
-                    <?php
-                    $query = http_build_query(
-                        array_merge(
-                            $_GET,
-                            ['page' => $i]
-                        )
-                    );
-                    ?>
-
-                    <a
-                        href="pendaftar.php?<?= e($query) ?>"
-                        class="<?= $i === $page ? 'active' : '' ?>"
-                    >
-                        <?= $i ?>
-                    </a>
-
-                <?php endfor; ?>
-
-            </div>
-
-        <?php endif; ?>
+        </div>
 
     </div>
-
-</div>
-
+</section>
 
 <?php require __DIR__ . '/../includes/footer.php'; ?>
