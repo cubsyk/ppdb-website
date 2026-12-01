@@ -45,7 +45,7 @@ if (!$pendaftaran) {
         $cekKuota = $pdo->prepare("SELECT COUNT(*) FROM pendaftaran WHERE (tahun_ajaran = ? OR tahun_ajaran IS NULL) AND status != 'tidak_diterima'");
         $cekKuota->execute([$tahunAktif]);
         if ((int)$cekKuota->fetchColumn() >= $kuotaMax) {
-            flash('success', "Mohon maaf, kuota pendaftaran PPDB tahun ajaran {$tahunAktif} sudah penuh ({$kuotaMax} siswa).");
+            flash('success', "Mohon maaf, kuota pendaftaran PPDB tahun ajaran {$tahunAktif} sudah penuh ({$kuotaMax} siswa). Mohon menunggu apabila terdapat penambahan kuota dari pihak sekolah.");
             redirect('dashboard.php');
         }
     }
