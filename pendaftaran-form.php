@@ -69,6 +69,11 @@ if (!$pendaftaran) {
 
 $pid = $pendaftaran['id'];
 
+/* Kunci edit formulir jika pendaftaran sudah dikirim dan tidak diminta perbaikan */
+if (!in_array($pendaftaran['status'], ['draft', 'perlu_perbaikan'], true)) {
+    flash('success', 'Data pendaftaran sudah dikirim dan sedang diproses, sehingga tidak dapat diubah lagi.');
+    redirect('dashboard.php');
+}
 
 /* =========================================================
    DATA CALON SISWA
