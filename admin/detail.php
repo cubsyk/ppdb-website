@@ -369,7 +369,7 @@ require __DIR__ . '/../includes/header.php';
                             $boxClass = $st === 'valid' ? 'is-valid' : ($st === 'tidak_valid' ? 'is-invalid' : '');
                             $badgeColor = $st === 'valid' ? '#3F7E52' : ($st === 'tidak_valid' ? '#B23C3C' : '#C6820E');
                             $badgeText = $st === 'valid' ? '✓ Valid' : ($st === 'tidak_valid' ? '✕ Tidak Valid' : 'Menunggu Dicek');
-                            $fileUrl = '/file.php?f=' . urlencode($dok['path_file']);
+                            $fileUrl = '../' . ltrim($dok['path_file'], '/');
                             $isPdf = strtolower(pathinfo($dok['path_file'], PATHINFO_EXTENSION)) === 'pdf';
                             ?>
                             <div class="doc-box <?= $boxClass ?>">
