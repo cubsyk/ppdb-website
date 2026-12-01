@@ -17,6 +17,12 @@ if (!$pendaftaran) {
 
 $pid = $pendaftaran['id'];
 
+/* Kunci upload dokumen jika pendaftaran sudah dikirim dan tidak diminta perbaikan */
+if (!in_array($pendaftaran['status'], ['draft', 'perlu_perbaikan'], true)) {
+    flash('success', 'Dokumen pendaftaran sudah dikirim dan terkunci. Upload ulang hanya dibuka jika diminta perbaikan oleh admin.');
+    redirect('dashboard.php');
+}
+
 /* Otomatis tambah kolom penyimpanan database agar aman di Wasmer */
 try {
     $pdo->exec("ALTER TABLE dokumen ADD COLUMN file_data LONGBLOB NULL, ADD COLUMN mime_type VARCHAR(100) NULL");
