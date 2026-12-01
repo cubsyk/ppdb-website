@@ -19,7 +19,7 @@ if ($kuotaMax > 0) {
     $jumlahTerisi = (int)$stmt->fetchColumn();
 
     if ($jumlahTerisi >= $kuotaMax) {
-        $_SESSION['flash_success'] = "Mohon maaf, kuota pendaftaran PPDB tahun ajaran {$tahunAktif} sudah penuh ({$kuotaMax} siswa).";
+        $_SESSION['flash_success'] = "Mohon maaf, kuota pendaftaran PPDB tahun ajaran {$tahunAktif} sudah penuh ({$kuotaMax} siswa). Mohon menunggu apabila terdapat penambahan kuota dari pihak sekolah.";
         header('Location: index.php');
         exit;
     }
