@@ -17,7 +17,13 @@ if (!$pendaftaran) {
 
 $pid = $pendaftaran['id'];
 
-// Tipe file asli (dicek dari isi file) => ekstensi yang dipakai
+/* Otomatis tambah kolom penyimpanan database agar aman di Wasmer */
+try {
+    $pdo->exec("ALTER TABLE dokumen ADD COLUMN file_data LONGBLOB NULL, ADD COLUMN mime_type VARCHAR(100) NULL");
+} catch (Throwable $e) {
+    // Abaikan jika kolom sudah ada
+}
+
 $allowedTypes = [
     'image/jpeg'      => 'jpg',
     'image/png'       => 'png',
@@ -45,7 +51,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($file['size'] > $maxSize) {
             $errors[] = 'Ukuran file maksimal 2MB.';
         } else {
-            // Cek tipe asli file, bukan tipe kiriman browser
             $finfo = new finfo(FILEINFO_MIME_TYPE);
             $mime  = (string) $finfo->file($file['tmp_name']);
 
@@ -55,27 +60,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (!$errors) {
-            // Ekstensi ditentukan server dari whitelist, bukan dari nama file user
             $ext = $allowedTypes[$mime];
             $namaFile = 'dok_' . $pid . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+            $rawBytes = file_get_contents($file['tmp_name']);
+
+            /* Simpan ke folder lokal jika memungkinkan (opsional di Wasmer) */
             $uploadDir = __DIR__ . '/uploads/';
             if (!is_dir($uploadDir)) {
-                mkdir($uploadDir, 0755, true);
+                @mkdir($uploadDir, 0755, true);
             }
+            @move_uploaded_file($file['tmp_name'], $uploadDir . $namaFile);
 
-            if (move_uploaded_file($file['tmp_name'], $uploadDir . $namaFile)) {
-                $pdo->prepare('INSERT INTO dokumen (pendaftaran_id,jenis,nama_file,path_file,status) VALUES (?,?,?,?,?)')
-                    ->execute([$pid, $jenis, basename($file['name']), 'uploads/' . $namaFile, 'menunggu']);
+            if ($rawBytes !== false) {
+                $pdo->prepare('INSERT INTO dokumen (pendaftaran_id, jenis, nama_file, path_file, file_data, mime_type, status) VALUES (?, ?, ?, ?, ?, ?, ?)')
+                    ->execute([$pid, $jenis, basename($file['name']), 'uploads/' . $namaFile, $rawBytes, $mime, 'menunggu']);
                 flash('success', 'Dokumen berhasil diunggah.');
                 redirect('upload-dokumen.php');
             } else {
-                $errors[] = 'Gagal menyimpan file.';
+                $errors[] = 'Gagal membaca file yang diunggah.';
             }
         }
     }
 }
 
-$dokumen = $pdo->prepare('SELECT * FROM dokumen WHERE pendaftaran_id=? ORDER BY uploaded_at DESC');
+$dokumen = $pdo->prepare('SELECT id, pendaftaran_id, jenis, nama_file, path_file, status, alasan, uploaded_at FROM dokumen WHERE pendaftaran_id=? ORDER BY uploaded_at DESC');
 $dokumen->execute([$pid]);
 $doks = $dokumen->fetchAll();
 
@@ -88,43 +96,27 @@ require __DIR__ . '/includes/header.php';
 ?>
 
 <style>
-
-/* =========================================================
-   PPDB UPLOAD DOKUMEN
-   TEMA RAPOR & KARTU PELAJAR
-   ========================================================= */
-
 .ppdb-upload-page {
     --paper: #FBF7EF;
     --paper-line: #E7DFCE;
-
     --chalk: #2F4538;
     --chalk-soft: #3E5A48;
-
     --ink: #262A20;
     --muted: #6B7060;
-
     --coral: #E1552E;
-
     --leaf: #3F7E52;
     --leaf-soft: #E7F1E4;
-
     --amber: #C6820E;
     --amber-soft: #FBF0DC;
-
     --berry: #B23C3C;
     --berry-soft: #F8E7E4;
 
     font-family: 'Inter', system-ui, sans-serif;
     color: var(--ink);
-
     background: linear-gradient(rgba(231,223,206,.25) 1px, transparent 1px);
     background-size: 100% 36px;
     padding-bottom: 70px;
 }
-
-
-/* ---------- Hero ---------- */
 
 .ppdb-upload-page__hero {
     position: relative;
@@ -187,12 +179,7 @@ require __DIR__ . '/includes/header.php';
     line-height: 1.7;
 }
 
-
-/* ---------- Content ---------- */
-
-.ppdb-upload-page__content {
-    padding-top: 38px;
-}
+.ppdb-upload-page__content { padding-top: 38px; }
 
 .ppdb-upload-page__alert {
     margin-bottom: 20px;
@@ -215,21 +202,8 @@ require __DIR__ . '/includes/header.php';
     color: #8A2D2D;
 }
 
-.ppdb-upload-page__alert-title {
-    margin-bottom: 6px;
-    font-size: 14px;
-    font-weight: 700;
-}
-
-.ppdb-upload-page__alert ul {
-    margin: 0;
-    padding-left: 20px;
-    font-size: 13px;
-    line-height: 1.7;
-}
-
-
-/* ---------- Layout ---------- */
+.ppdb-upload-page__alert-title { margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+.ppdb-upload-page__alert ul { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.7; }
 
 .ppdb-upload-page__layout {
     display: grid;
@@ -238,10 +212,7 @@ require __DIR__ . '/includes/header.php';
     align-items: start;
 }
 
-.ppdb-upload-page__main {
-    display: grid;
-    gap: 18px;
-}
+.ppdb-upload-page__main { display: grid; gap: 18px; }
 
 .ppdb-upload-page__card {
     padding: 30px;
@@ -249,9 +220,6 @@ require __DIR__ . '/includes/header.php';
     border: 1px solid var(--paper-line);
     border-radius: 16px;
 }
-
-
-/* ---------- Section heading ---------- */
 
 .ppdb-upload-page__section-heading {
     display: flex;
@@ -289,24 +257,10 @@ require __DIR__ . '/includes/header.php';
     font-size: 23px;
 }
 
-.ppdb-upload-page__section-heading p {
-    margin: 0;
-    color: var(--muted);
-    font-size: 12.5px;
-}
+.ppdb-upload-page__section-heading p { margin: 0; color: var(--muted); font-size: 12.5px; }
 
-
-/* ---------- Form ---------- */
-
-.ppdb-upload-page__fields {
-    display: grid;
-    gap: 17px;
-}
-
-.ppdb-upload-page__field {
-    display: block;
-}
-
+.ppdb-upload-page__fields { display: grid; gap: 17px; }
+.ppdb-upload-page__field { display: block; }
 .ppdb-upload-page__field > span {
     display: block;
     margin-bottom: 7px;
@@ -315,9 +269,7 @@ require __DIR__ . '/includes/header.php';
     font-weight: 600;
 }
 
-.ppdb-upload-page__required {
-    color: var(--coral);
-}
+.ppdb-upload-page__required { color: var(--coral); }
 
 .ppdb-upload-page__field select,
 .ppdb-upload-page__field input[type="file"] {
@@ -334,10 +286,7 @@ require __DIR__ . '/includes/header.php';
     transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
 }
 
-.ppdb-upload-page__field select {
-    height: 43px;
-}
-
+.ppdb-upload-page__field select { height: 43px; }
 .ppdb-upload-page__field select:focus,
 .ppdb-upload-page__field input[type="file"]:focus {
     border-color: var(--leaf);
@@ -345,11 +294,7 @@ require __DIR__ . '/includes/header.php';
     box-shadow: 0 0 0 3px rgba(63,126,82,.09);
 }
 
-.ppdb-upload-page__hint {
-    margin: 7px 0 0;
-    color: var(--muted);
-    font-size: 12px;
-}
+.ppdb-upload-page__hint { margin: 7px 0 0; color: var(--muted); font-size: 12px; }
 
 .ppdb-upload-page__actions {
     display: flex;
@@ -389,13 +334,7 @@ require __DIR__ . '/includes/header.php';
     border: 1px solid var(--paper-line);
 }
 
-.ppdb-upload-page__btn--outline:hover {
-    background: #fff;
-    box-shadow: none;
-}
-
-
-/* ---------- Daftar dokumen ---------- */
+.ppdb-upload-page__btn--outline:hover { background: #fff; box-shadow: none; }
 
 .ppdb-upload-page__empty {
     margin: 0;
@@ -408,10 +347,7 @@ require __DIR__ . '/includes/header.php';
     text-align: center;
 }
 
-.ppdb-upload-page__list {
-    display: grid;
-    gap: 12px;
-}
+.ppdb-upload-page__list { display: grid; gap: 12px; }
 
 .ppdb-upload-page__doc {
     padding: 16px 18px;
@@ -444,51 +380,15 @@ require __DIR__ . '/includes/header.php';
     word-break: break-all;
 }
 
-.ppdb-upload-page__badge {
-    padding: 5px 12px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 700;
-}
+.ppdb-upload-page__badge { padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.ppdb-upload-page__badge--menunggu { background: var(--amber-soft); color: var(--amber); }
+.ppdb-upload-page__badge--valid { background: var(--leaf-soft); color: var(--leaf); }
+.ppdb-upload-page__badge--tidak_valid { background: var(--berry-soft); color: var(--berry); }
 
-.ppdb-upload-page__badge--menunggu {
-    background: var(--amber-soft);
-    color: var(--amber);
-}
+.ppdb-upload-page__doc-reason { margin: 10px 0 0; color: var(--berry); font-size: 13px; line-height: 1.55; }
+.ppdb-upload-page__doc-date { display: block; margin-top: 9px; color: var(--muted); font-size: 12px; }
 
-.ppdb-upload-page__badge--valid {
-    background: var(--leaf-soft);
-    color: var(--leaf);
-}
-
-.ppdb-upload-page__badge--tidak_valid {
-    background: var(--berry-soft);
-    color: var(--berry);
-}
-
-.ppdb-upload-page__doc-reason {
-    margin: 10px 0 0;
-    color: var(--berry);
-    font-size: 13px;
-    line-height: 1.55;
-}
-
-.ppdb-upload-page__doc-date {
-    display: block;
-    margin-top: 9px;
-    color: var(--muted);
-    font-size: 12px;
-}
-
-
-/* ---------- Sidebar ---------- */
-
-.ppdb-upload-page__side {
-    display: grid;
-    gap: 16px;
-    position: sticky;
-    top: 20px;
-}
+.ppdb-upload-page__side { display: grid; gap: 16px; position: sticky; top: 20px; }
 
 .ppdb-upload-page__dark-card {
     position: relative;
@@ -510,20 +410,8 @@ require __DIR__ . '/includes/header.php';
     color: rgba(255,255,255,.045);
 }
 
-.ppdb-upload-page__dark-label {
-    margin: 0 0 6px;
-    color: #BFCBBF;
-    font-size: 11px;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-}
-
-.ppdb-upload-page__dark-card h3 {
-    margin: 0 0 16px;
-    color: #F3F0E6;
-    font-family: 'Fraunces', Georgia, serif;
-    font-size: 20px;
-}
+.ppdb-upload-page__dark-label { margin: 0 0 6px; color: #BFCBBF; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.ppdb-upload-page__dark-card h3 { margin: 0 0 16px; color: #F3F0E6; font-family: 'Fraunces', Georgia, serif; font-size: 20px; }
 
 .ppdb-upload-page__number {
     position: relative;
@@ -533,40 +421,12 @@ require __DIR__ . '/includes/header.php';
     border-bottom: 1px solid rgba(255,255,255,.12);
 }
 
-.ppdb-upload-page__number small {
-    display: block;
-    margin-bottom: 3px;
-    color: #BFCBBF;
-    font-size: 11px;
-}
+.ppdb-upload-page__number small { display: block; margin-bottom: 3px; color: #BFCBBF; font-size: 11px; }
+.ppdb-upload-page__number strong { color: #fff; font-family: 'Fraunces', Georgia, serif; font-size: 18px; letter-spacing: .02em; }
 
-.ppdb-upload-page__number strong {
-    color: #fff;
-    font-family: 'Fraunces', Georgia, serif;
-    font-size: 18px;
-    letter-spacing: .02em;
-}
-
-.ppdb-upload-page__info {
-    padding: 21px;
-    background: var(--paper);
-    border: 1px solid var(--paper-line);
-    border-radius: 15px;
-}
-
-.ppdb-upload-page__info h3 {
-    margin: 0 0 13px;
-    color: var(--chalk);
-    font-family: 'Fraunces', Georgia, serif;
-    font-size: 18px;
-}
-
-.ppdb-upload-page__info ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
+.ppdb-upload-page__info { padding: 21px; background: var(--paper); border: 1px solid var(--paper-line); border-radius: 15px; }
+.ppdb-upload-page__info h3 { margin: 0 0 13px; color: var(--chalk); font-family: 'Fraunces', Georgia, serif; font-size: 18px; }
+.ppdb-upload-page__info ul { margin: 0; padding: 0; list-style: none; }
 .ppdb-upload-page__info li {
     display: flex;
     gap: 9px;
@@ -576,16 +436,8 @@ require __DIR__ . '/includes/header.php';
     font-size: 12.5px;
     line-height: 1.5;
 }
-
-.ppdb-upload-page__info li:first-child {
-    padding-top: 0;
-    border-top: none;
-}
-
-.ppdb-upload-page__info li.is-done {
-    color: var(--chalk);
-    font-weight: 600;
-}
+.ppdb-upload-page__info li:first-child { padding-top: 0; border-top: none; }
+.ppdb-upload-page__info li.is-done { color: var(--chalk); font-weight: 600; }
 
 .ppdb-upload-page__check {
     width: 19px;
@@ -608,108 +460,52 @@ require __DIR__ . '/includes/header.php';
     color: var(--leaf);
 }
 
-
-/* ---------- Responsive ---------- */
-
 @media (max-width: 900px) {
-    .ppdb-upload-page__layout {
-        grid-template-columns: 1fr;
-    }
-
-    .ppdb-upload-page__side {
-        position: static;
-        grid-template-columns: 1fr 1fr;
-    }
+    .ppdb-upload-page__layout { grid-template-columns: 1fr; }
+    .ppdb-upload-page__side { position: static; grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-width: 650px) {
-    .ppdb-upload-page__hero {
-        padding: 42px 0;
-    }
-
-    .ppdb-upload-page__content {
-        padding-top: 28px;
-    }
-
-    .ppdb-upload-page__card {
-        padding: 20px;
-    }
-
-    .ppdb-upload-page__side {
-        grid-template-columns: 1fr;
-    }
-
-    .ppdb-upload-page__actions {
-        flex-direction: column;
-    }
-
-    .ppdb-upload-page__btn {
-        width: 100%;
-    }
+    .ppdb-upload-page__hero { padding: 42px 0; }
+    .ppdb-upload-page__content { padding-top: 28px; }
+    .ppdb-upload-page__card { padding: 20px; }
+    .ppdb-upload-page__side { grid-template-columns: 1fr; }
+    .ppdb-upload-page__actions { flex-direction: column; }
+    .ppdb-upload-page__btn { width: 100%; }
 }
-
 </style>
 
-
-<!-- Pakai <div>, bukan <main>, karena header.php sudah membuka <main> -->
 <div class="ppdb-upload-page">
-
-    <!-- HERO -->
     <section class="ppdb-upload-page__hero">
         <div class="container">
-
-            <p class="ppdb-upload-page__eyebrow">
-                Dokumen Persyaratan
-            </p>
-
+            <p class="ppdb-upload-page__eyebrow">Dokumen Persyaratan</p>
             <h1>Upload Dokumen</h1>
-
             <p class="ppdb-upload-page__hero-text">
                 Unggah dokumen persyaratan PPDB dalam format JPG, PNG,
                 atau PDF dengan ukuran maksimal 2MB.
             </p>
-
         </div>
     </section>
 
-
-    <!-- CONTENT -->
     <section class="container ppdb-upload-page__content">
-
         <?php if ($m = flash('success')): ?>
-            <div class="ppdb-upload-page__alert ppdb-upload-page__alert--success">
-                <?= e($m) ?>
-            </div>
+            <div class="ppdb-upload-page__alert ppdb-upload-page__alert--success"><?= e($m) ?></div>
         <?php endif; ?>
 
         <?php if ($errors): ?>
             <div class="ppdb-upload-page__alert ppdb-upload-page__alert--error">
-                <div class="ppdb-upload-page__alert-title">
-                    Periksa kembali data berikut:
-                </div>
+                <div class="ppdb-upload-page__alert-title">Periksa kembali data berikut:</div>
                 <ul>
-                    <?php foreach ($errors as $er): ?>
-                        <li><?= e($er) ?></li>
-                    <?php endforeach; ?>
+                    <?php foreach ($errors as $er): ?><li><?= e($er) ?></li><?php endforeach; ?>
                 </ul>
             </div>
         <?php endif; ?>
 
-
         <div class="ppdb-upload-page__layout">
-
             <div class="ppdb-upload-page__main">
-
-                <!-- FORM UPLOAD -->
-                <form
-                    method="post"
-                    enctype="multipart/form-data"
-                    class="ppdb-upload-page__card"
-                >
-
+                <form method="post" enctype="multipart/form-data" class="ppdb-upload-page__card">
                     <div class="ppdb-upload-page__section-heading">
                         <span class="ppdb-upload-page__section-number">01</span>
-
                         <div>
                             <h2>Unggah Dokumen</h2>
                             <p>Pilih jenis dokumen lalu pilih file yang akan diunggah.</p>
@@ -717,13 +513,8 @@ require __DIR__ . '/includes/header.php';
                     </div>
 
                     <div class="ppdb-upload-page__fields">
-
                         <label class="ppdb-upload-page__field">
-                            <span>
-                                Jenis dokumen
-                                <b class="ppdb-upload-page__required">*</b>
-                            </span>
-
+                            <span>Jenis dokumen <b class="ppdb-upload-page__required">*</b></span>
                             <select name="jenis" required>
                                 <option value="">Pilih jenis</option>
                                 <?php foreach ($jenisDokumen as $j): ?>
@@ -733,47 +524,21 @@ require __DIR__ . '/includes/header.php';
                         </label>
 
                         <label class="ppdb-upload-page__field">
-                            <span>
-                                File
-                                <b class="ppdb-upload-page__required">*</b>
-                            </span>
-
-                            <input
-                                type="file"
-                                name="file"
-                                accept=".jpg,.jpeg,.png,.pdf"
-                                required
-                            >
-
-                            <p class="ppdb-upload-page__hint">
-                                Format JPG, PNG, atau PDF. Maksimal 2MB.
-                            </p>
+                            <span>File <b class="ppdb-upload-page__required">*</b></span>
+                            <input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required>
+                            <p class="ppdb-upload-page__hint">Format JPG, PNG, atau PDF. Maksimal 2MB.</p>
                         </label>
-
                     </div>
 
                     <div class="ppdb-upload-page__actions">
-                        <button type="submit" class="ppdb-upload-page__btn">
-                            Upload
-                        </button>
-
-                        <a
-                            href="dashboard.php"
-                            class="ppdb-upload-page__btn ppdb-upload-page__btn--outline"
-                        >
-                            Kembali ke Dashboard
-                        </a>
+                        <button type="submit" class="ppdb-upload-page__btn">Upload</button>
+                        <a href="dashboard.php" class="ppdb-upload-page__btn ppdb-upload-page__btn--outline">Kembali ke Dashboard</a>
                     </div>
-
                 </form>
 
-
-                <!-- DAFTAR DOKUMEN -->
                 <div class="ppdb-upload-page__card">
-
                     <div class="ppdb-upload-page__section-heading ppdb-upload-page__section-heading--amber">
                         <span class="ppdb-upload-page__section-number">02</span>
-
                         <div>
                             <h2>Dokumen Terunggah</h2>
                             <p>Status pemeriksaan dokumen oleh sekolah.</p>
@@ -781,88 +546,50 @@ require __DIR__ . '/includes/header.php';
                     </div>
 
                     <?php if (!$doks): ?>
-
-                        <p class="ppdb-upload-page__empty">
-                            Belum ada dokumen yang diunggah.
-                        </p>
-
+                        <p class="ppdb-upload-page__empty">Belum ada dokumen yang diunggah.</p>
                     <?php else: ?>
-
                         <div class="ppdb-upload-page__list">
-
                             <?php foreach ($doks as $dok):
-                                $st  = $dok['status'] ?? 'menunggu';
-                                if (!isset($statusLabel[$st])) {
-                                    $st = 'menunggu';
-                                }
+                                $st = $dok['status'] ?? 'menunggu';
+                                if (!isset($statusLabel[$st])) $st = 'menunggu';
                             ?>
-
                                 <div class="ppdb-upload-page__doc">
-
                                     <div class="ppdb-upload-page__doc-top">
-
                                         <div>
-                                            <span class="ppdb-upload-page__doc-name">
-                                                <?= e($dok['jenis']) ?>
-                                            </span>
-
-                                            <small class="ppdb-upload-page__doc-file">
-                                                <?= e($dok['nama_file']) ?>
-                                            </small>
+                                            <span class="ppdb-upload-page__doc-name"><?= e($dok['jenis']) ?></span>
+                                            <small class="ppdb-upload-page__doc-file"><?= e($dok['nama_file']) ?></small>
                                         </div>
-
                                         <span class="ppdb-upload-page__badge ppdb-upload-page__badge--<?= $st ?>">
                                             <?= $statusLabel[$st] ?>
                                         </span>
-
                                     </div>
 
                                     <?php if (!empty($dok['alasan'])): ?>
-                                        <p class="ppdb-upload-page__doc-reason">
-                                            Alasan: <?= e($dok['alasan']) ?>
-                                        </p>
+                                        <p class="ppdb-upload-page__doc-reason">Alasan: <?= e($dok['alasan']) ?></p>
                                     <?php endif; ?>
 
                                     <small class="ppdb-upload-page__doc-date">
                                         <?= date('d/m/Y H:i', strtotime($dok['uploaded_at'])) ?>
                                     </small>
-
                                 </div>
-
                             <?php endforeach; ?>
-
                         </div>
-
                     <?php endif; ?>
-
                 </div>
-
             </div>
 
-
-            <!-- SIDEBAR -->
             <aside class="ppdb-upload-page__side">
-
                 <div class="ppdb-upload-page__dark-card">
-
-                    <p class="ppdb-upload-page__dark-label">
-                        Nomor pendaftaran
-                    </p>
-
+                    <p class="ppdb-upload-page__dark-label">Nomor pendaftaran</p>
                     <h3>Pendaftaran Anda</h3>
-
                     <div class="ppdb-upload-page__number">
                         <small>ID Pendaftaran</small>
                         <strong><?= e($pendaftaran['nomor_pendaftaran']) ?></strong>
                     </div>
-
                 </div>
 
-
                 <div class="ppdb-upload-page__info">
-
                     <h3>Dokumen yang diperlukan</h3>
-
                     <ul>
                         <?php foreach ($jenisDokumen as $j): ?>
                             <li class="<?= in_array($j, $uploadedTypes, true) ? 'is-done' : '' ?>">
@@ -871,15 +598,10 @@ require __DIR__ . '/includes/header.php';
                             </li>
                         <?php endforeach; ?>
                     </ul>
-
                 </div>
-
             </aside>
-
         </div>
-
     </section>
-
 </div>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>
