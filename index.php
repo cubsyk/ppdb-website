@@ -19,28 +19,25 @@ $jadwalPpbd = [
 
 $statsCount = 0;
 try {
-    $statsStatement = $pdo->query('SELECT COUNT(*) FROM pendaftaran');
+    $statsStatement = $pdo->prepare("SELECT COUNT(*) FROM pendaftaran WHERE (tahun_ajaran = ? OR tahun_ajaran IS NULL) AND status != 'tidak_diterima'");
+    $statsStatement->execute([$jadwalPpbd['tahun_ajaran']]);
     $statsCount = (int) $statsStatement->fetchColumn();
 } catch (PDOException $exception) {
-    $statsCount = 0;
+    try {
+        $statsStatement = $pdo->query("SELECT COUNT(*) FROM pendaftaran WHERE status != 'tidak_diterima'");
+        $statsCount = (int) $statsStatement->fetchColumn();
+    } catch (PDOException $e) {
+        $statsCount = 0;
+    }
 }
+
+$kuotaMax = (int)($jadwalRaw['kuota'] ?? 0);
+$kuotaPenuh = ($kuotaMax > 0 && $statsCount >= $kuotaMax);
 
 require __DIR__ . '/includes/header.php';
 ?>
 
 <style>
-/* =========================================================
-   PPDB HOME
-   Tema: Rapor & Kartu Pelajar
-   Catatan: warna ditulis langsung (tanpa var(--...)) supaya
-   tidak bergantung pada variabel CSS.
-   Palet:
-   paper #FBF7EF | paper-line #E7DFCE | chalk #2F4538
-   ink #262A20 | muted #6B7060 | coral #E1552E
-   leaf #3F7E52 | leaf-soft #E7F1E4
-   amber #C6820E | amber-soft #FBF0DC
-   ========================================================= */
-
 .ppdb-home {
     font-family: 'Inter', system-ui, sans-serif;
     color: #262A20;
@@ -570,7 +567,6 @@ require __DIR__ . '/includes/header.php';
     transform: translateX(0);
 }
 
-/* Kartu fitur: pakai transisi sendiri agar hover tetap halus setelah reveal */
 .ppdb-home .ppdb-home__card[data-reveal] {
     transition:
         opacity .7s ease,
@@ -586,7 +582,6 @@ require __DIR__ . '/includes/header.php';
     transform: translateY(-7px) rotate(.35deg);
 }
 
-/* Hero decoration */
 .ppdb-home__hero::before {
     animation: ppdbCircleFloat 8s ease-in-out infinite;
 }
@@ -600,7 +595,6 @@ require __DIR__ . '/includes/header.php';
     50%      { transform: translate(-12px, 14px); }
 }
 
-/* Hero text */
 .ppdb-home__hero-content {
     animation: ppdbHeroText .8s cubic-bezier(.2, .8, .2, 1) both;
 }
@@ -610,13 +604,11 @@ require __DIR__ . '/includes/header.php';
     to   { opacity: 1; transform: translateY(0); }
 }
 
-/* Stagger */
 .ppdb-home [data-delay="1"] { transition-delay: .08s; }
 .ppdb-home [data-delay="2"] { transition-delay: .16s; }
 .ppdb-home [data-delay="3"] { transition-delay: .24s; }
 .ppdb-home [data-delay="4"] { transition-delay: .32s; }
 
-/* Accessibility */
 @media (prefers-reduced-motion: reduce) {
     .ppdb-home *,
     .ppdb-home *::before,
@@ -633,7 +625,6 @@ require __DIR__ . '/includes/header.php';
 }
 </style>
 
-<!-- Pakai <div>, bukan <main>, karena header.php sudah membuka <main> -->
 <div class="ppdb-home">
 
     <!-- HERO -->
@@ -657,9 +648,15 @@ require __DIR__ . '/includes/header.php';
                 </p>
 
                 <div class="ppdb-home__actions">
-                    <a class="ppdb-home__btn" href="daftar.php">
-                        Daftar Sekarang
-                    </a>
+                    <?php if ($kuotaPenuh): ?>
+                        <span class="ppdb-home__btn" style="background:#6B7060; cursor:not-allowed;">
+                            Kuota Pendaftaran Penuh (<?= $kuotaMax ?> Siswa)
+                        </span>
+                    <?php else: ?>
+                        <a class="ppdb-home__btn" href="daftar.php">
+                            Daftar Sekarang
+                        </a>
+                    <?php endif; ?>
 
                     <a class="ppdb-home__btn ppdb-home__btn--outline" href="profil.php">
                         Lihat Profil Sekolah
@@ -695,7 +692,9 @@ require __DIR__ . '/includes/header.php';
 
                 <div class="ppdb-home__count">
                     <small>Total pendaftaran online</small>
-                    <strong><?= $statsCount; ?> pendaftar</strong>
+                    <strong>
+                        <?= $statsCount; ?><?= $kuotaMax > 0 ? ' / ' . $kuotaMax : ''; ?> pendaftar
+                    </strong>
                 </div>
 
             </div>
@@ -794,9 +793,15 @@ require __DIR__ . '/includes/header.php';
                 </p>
             </div>
 
-            <a class="ppdb-home__btn" href="daftar.php">
-                Mulai Pendaftaran
-            </a>
+            <?php if ($kuotaPenuh): ?>
+                <span class="ppdb-home__btn" style="background:#6B7060; cursor:not-allowed;">
+                    Kuota Pendaftaran Penuh (<?= $kuotaMax ?> Siswa)
+                </span>
+            <?php else: ?>
+                <a class="ppdb-home__btn" href="daftar.php">
+                    Mulai Pendaftaran
+                </a>
+            <?php endif; ?>
 
         </div>
 

@@ -10,6 +10,22 @@ $user = current_user();
 $errors = [];
 
 /* =========================================================
+   CEK TAHUN AJARAN & KUOTA AKTIF
+   ========================================================= */
+
+try {
+    $pdo->exec("ALTER TABLE pendaftaran ADD COLUMN tahun_ajaran VARCHAR(20) NULL");
+} catch (Throwable $e) {}
+
+$cfgRaw = [];
+try {
+    $cfgRaw = $pdo->query("SELECT kunci, nilai FROM pengaturan_ppdb")->fetchAll(PDO::FETCH_KEY_PAIR);
+} catch (Throwable $e) {}
+
+$tahunAktif = $cfgRaw['tahun_ajaran'] ?? '2026/2027';
+$kuotaMax   = (int)($cfgRaw['kuota'] ?? 0);
+
+/* =========================================================
    AMBIL PENDAFTARAN TERAKHIR
    ========================================================= */
 
@@ -24,16 +40,26 @@ $stmt->execute([$user['id']]);
 $pendaftaran = $stmt->fetch();
 
 if (!$pendaftaran) {
+    /* Kunci pendaftaran baru jika kuota sudah penuh */
+    if ($kuotaMax > 0) {
+        $cekKuota = $pdo->prepare("SELECT COUNT(*) FROM pendaftaran WHERE (tahun_ajaran = ? OR tahun_ajaran IS NULL) AND status != 'tidak_diterima'");
+        $cekKuota->execute([$tahunAktif]);
+        if ((int)$cekKuota->fetchColumn() >= $kuotaMax) {
+            flash('success', "Mohon maaf, kuota pendaftaran PPDB tahun ajaran {$tahunAktif} sudah penuh ({$kuotaMax} siswa).");
+            redirect('dashboard.php');
+        }
+    }
 
     $noPend = generate_registration_number();
 
     $pdo->prepare(
         'INSERT INTO pendaftaran
-         (user_id, nomor_pendaftaran, status)
-         VALUES (?,?,?)'
+         (user_id, nomor_pendaftaran, tahun_ajaran, status)
+         VALUES (?,?,?,?)'
     )->execute([
         $user['id'],
         $noPend,
+        $tahunAktif,
         'draft'
     ]);
 

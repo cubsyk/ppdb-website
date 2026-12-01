@@ -8,9 +8,9 @@ $stmt = $pdo->prepare('SELECT p.*, cs.nama_lengkap FROM pendaftaran p LEFT JOIN 
 $stmt->execute([$user['id']]);
 $pendaftaran = $stmt->fetch();
 
-// Cek pembayaran jika diterima atau sudah terdaftar
+// Cek pembayaran jika terverifikasi, diterima, atau sudah terdaftar
 $pembayaran = null;
-if ($pendaftaran && in_array($pendaftaran['status'], ['diterima', 'siswa_terdaftar'])) {
+if ($pendaftaran && in_array($pendaftaran['status'], ['terverifikasi', 'diterima', 'siswa_terdaftar'])) {
     $stmtP = $pdo->prepare(
         'SELECT * FROM pembayaran
          WHERE pendaftaran_id = ?
@@ -516,7 +516,7 @@ require __DIR__ . '/includes/header.php';
             <?php if ($pembayaran['status'] === 'menunggu'): ?>
                 <div class="ppdb-receipt__proof">
                     <strong>Bukti transfer:</strong><br>
-                    <a href="file.php?f=<?= urlencode($pembayaran['bukti_file']) ?>" target="_blank"><?= e($pembayaran['bukti_file']) ?></a>
+                    <a href="<?= e($pembayaran['bukti_file']) ?>" target="_blank">Lihat Bukti Transfer</a>
                 </div>
             <?php endif; ?>
         </div>
@@ -524,7 +524,7 @@ require __DIR__ . '/includes/header.php';
 
     <!-- Aksi kontekstual -->
 
-    <?php if ($status === 'diterima'): ?>
+    <?php if (in_array($status, ['terverifikasi', 'diterima'])): ?>
 
         <?php if (!$pembayaran || $pembayaran['status'] === 'ditolak'): ?>
 
