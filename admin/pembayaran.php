@@ -175,7 +175,7 @@ require __DIR__ . '/../includes/header.php';
                                 'ditolak' => 'st-rejected',
                                 default => 'st-waiting'
                             };
-                            $fileUrl = !empty($b['bukti_file']) ? '../file.php?f=' . urlencode($b['bukti_file']) : '';
+                            $fileUrl = !empty($b['bukti_file']) ? '../' . ltrim($b['bukti_file'], '/') : '';
                             $isPdf = str_ends_with(strtolower((string)$b['bukti_file']), '.pdf');
                             $nominalFmt = 'Rp ' . number_format((float)$b['nominal'], 0, ',', '.');
                             ?>
