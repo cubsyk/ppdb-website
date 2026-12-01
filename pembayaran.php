@@ -5,8 +5,15 @@ require_login();
 $user = current_user();
 $errors = [];
 
-$stmt = $pdo->prepare('SELECT p.*,cs.nama_lengkap FROM pendaftaran p LEFT JOIN calon_siswa cs ON cs.pendaftaran_id=p.id WHERE p.user_id=? AND p.status="diterima" ORDER BY p.created_at DESC LIMIT 1');
-$stmt->execute([$user['id']]);
+$stmt = $pdo->prepare(
+    'SELECT p.*, cs.nama_lengkap
+     FROM pendaftaran p
+     LEFT JOIN calon_siswa cs ON cs.pendaftaran_id = p.id
+     WHERE p.user_id = ? AND p.status = ?
+     ORDER BY p.created_at DESC
+     LIMIT 1'
+);
+$stmt->execute([$user['id'], 'diterima']);
 $pendaftaran = $stmt->fetch();
 if (!$pendaftaran) { flash('success','Fitur ini hanya tersedia untuk pendaftar yang diterima.'); redirect('dashboard.php'); }
 $pid = $pendaftaran['id'];
@@ -45,8 +52,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (!$pembayaran || $pembayaran['statu
             if (move_uploaded_file($file['tmp_name'], $uploadDir . $namaFile)) {
                 if ($pembayaran && $pembayaran['status'] === 'ditolak') {
                     // Update pembayaran yang ditolak
-                    $pdo->prepare('UPDATE pembayaran SET nominal=?,nama_pengirim=?,bukti_file=?,catatan=?,status="menunggu",catatan_admin=NULL,updated_at=NOW() WHERE pendaftaran_id=?')
-                        ->execute([$nominal,$namaPengirim,'uploads/'.$namaFile,$catatan?:null,$pid]);
+                    $pdo->prepare(
+                        'UPDATE pembayaran
+                        SET nominal = ?, nama_pengirim = ?, bukti_file = ?,
+                            catatan = ?, status = ?, catatan_admin = NULL, updated_at = NOW()
+                        WHERE pendaftaran_id = ?'
+                    )->execute([
+                        $nominal,
+                        $namaPengirim,
+                        'uploads/' . $namaFile,
+                        $catatan ?: null,
+                        'menunggu',
+                        $pid
+                    ]);
                     flash('success','Bukti pembayaran berhasil diupload ulang. Menunggu konfirmasi admin.');
                 } else {
                     // Insert pembayaran baru

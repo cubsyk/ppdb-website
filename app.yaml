@@ -1,0 +1,8 @@
+kind: wasmer.io/App.v0
+owner: akunbayu18
+name: ppdb-tk-harapan-bunda
+package: ISI_PACKAGE_DARI_KONFIGURASI_WASMER
+
+volumes:
+  - name: ppdb-uploads
+    mount: /app/uploads

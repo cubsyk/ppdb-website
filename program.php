@@ -595,11 +595,6 @@ require __DIR__ . '/includes/header.php';
                             <td>07.30 - 10.00</td>
                         </tr>
 
-                        <tr>
-                            <td>Daycare</td>
-                            <td>10.30 - 15.00</td>
-                        </tr>
-
                     </table>
 
                 </article>

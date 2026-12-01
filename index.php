@@ -3,6 +3,20 @@ $pageTitle = 'Beranda - PPDB TK Harapan Bunda';
 $activePage = 'home';
 require __DIR__ . '/config/database.php';
 
+$jadwalRaw = [];
+try {
+    $jadwalRaw = $pdo->query("SELECT kunci, nilai FROM pengaturan_ppdb")->fetchAll(PDO::FETCH_KEY_PAIR);
+} catch (Throwable $e) {
+    // Fallback jika tabel belum dibuat
+}
+
+$jadwalPpbd = [
+    'tahun_ajaran' => $jadwalRaw['tahun_ajaran'] ?? '2026/2027',
+    'gelombang_1'  => $jadwalRaw['gelombang_1']  ?? '1 Jan - 30 Apr 2026',
+    'observasi'    => $jadwalRaw['observasi']    ?? '2 - 10 Mei 2026',
+    'pengumuman'   => $jadwalRaw['pengumuman']   ?? '15 Mei 2026',
+];
+
 $statsCount = 0;
 try {
     $statsStatement = $pdo->query('SELECT COUNT(*) FROM pendaftaran');
@@ -638,8 +652,8 @@ require __DIR__ . '/includes/header.php';
 
                 <p class="ppdb-home__lead">
                     Selamat datang di PPDB TK Harapan Bunda.
-                    Pendaftaran siswa baru untuk Kelompok A, Kelompok B
-                    tahun ajaran 2026/2027 sudah dibuka.
+                    Pendaftaran siswa baru untuk Kelompok A dan Kelompok B
+                    tahun ajaran <?= htmlspecialchars($jadwalPpbd['tahun_ajaran'], ENT_QUOTES, 'UTF-8'); ?> sudah dibuka.
                 </p>
 
                 <div class="ppdb-home__actions">
@@ -660,22 +674,22 @@ require __DIR__ . '/includes/header.php';
                     Informasi pendaftaran
                 </p>
 
-                <h2>PPDB 2026/2027</h2>
+                <h2>PPDB <?= htmlspecialchars($jadwalPpbd['tahun_ajaran'], ENT_QUOTES, 'UTF-8'); ?></h2>
 
                 <ul class="ppdb-home__schedule">
                     <li>
                         <span>Gelombang 1</span>
-                        <strong>1 Jan - 30 Apr 2026</strong>
+                        <strong><?= htmlspecialchars($jadwalPpbd['gelombang_1'], ENT_QUOTES, 'UTF-8'); ?></strong>
                     </li>
 
                     <li>
                         <span>Observasi</span>
-                        <strong>2 - 10 Mei 2026</strong>
+                        <strong><?= htmlspecialchars($jadwalPpbd['observasi'], ENT_QUOTES, 'UTF-8'); ?></strong>
                     </li>
 
                     <li>
                         <span>Pengumuman</span>
-                        <strong>15 Mei 2026</strong>
+                        <strong><?= htmlspecialchars($jadwalPpbd['pengumuman'], ENT_QUOTES, 'UTF-8'); ?></strong>
                     </li>
                 </ul>
 

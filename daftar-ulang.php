@@ -4,8 +4,15 @@ require __DIR__ . '/includes/auth.php';
 require_login();
 $user = current_user();
 
-$stmt = $pdo->prepare('SELECT p.*,cs.nama_lengkap FROM pendaftaran p LEFT JOIN calon_siswa cs ON cs.pendaftaran_id=p.id WHERE p.user_id=? AND p.status="diterima" ORDER BY p.created_at DESC LIMIT 1');
-$stmt->execute([$user['id']]);
+$stmt = $pdo->prepare(
+    'SELECT p.*, cs.nama_lengkap
+     FROM pendaftaran p
+     LEFT JOIN calon_siswa cs ON cs.pendaftaran_id = p.id
+     WHERE p.user_id = ? AND p.status = ?
+     ORDER BY p.created_at DESC
+     LIMIT 1'
+);
+$stmt->execute([$user['id'], 'diterima']);
 $pendaftaran = $stmt->fetch();
 if (!$pendaftaran) { flash('success','Fitur ini hanya tersedia untuk pendaftar yang diterima.'); redirect('dashboard.php'); }
 $pid = $pendaftaran['id'];
@@ -24,7 +31,9 @@ $duRow->execute([$pid]); $du = $duRow->fetch();
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$du) {
     $catatan = trim($_POST['catatan'] ?? '');
     $pdo->prepare('INSERT INTO daftar_ulang (pendaftaran_id,konfirmasi,catatan) VALUES (?,1,?)')->execute([$pid,$catatan?:null]);
-    $pdo->prepare('UPDATE pendaftaran SET status="siswa_terdaftar" WHERE id=?')->execute([$pid]);
+    $pdo->prepare(
+    'UPDATE pendaftaran SET status = ? WHERE id = ?'
+        )->execute(['siswa_terdaftar', $pid]);
     flash('success','Daftar ulang berhasil! Selamat datang di TK Harapan Bunda.');
     redirect('dashboard.php');
 }

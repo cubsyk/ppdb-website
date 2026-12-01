@@ -8,10 +8,15 @@ $stmt = $pdo->prepare('SELECT p.*, cs.nama_lengkap FROM pendaftaran p LEFT JOIN 
 $stmt->execute([$user['id']]);
 $pendaftaran = $stmt->fetch();
 
-// Cek pembayaran jika diterima
+// Cek pembayaran jika diterima atau sudah terdaftar
 $pembayaran = null;
-if ($pendaftaran && $pendaftaran['status'] === 'diterima') {
-    $stmtP = $pdo->prepare('SELECT * FROM pembayaran WHERE pendaftaran_id=?');
+if ($pendaftaran && in_array($pendaftaran['status'], ['diterima', 'siswa_terdaftar'])) {
+    $stmtP = $pdo->prepare(
+        'SELECT * FROM pembayaran
+         WHERE pendaftaran_id = ?
+         ORDER BY id DESC
+         LIMIT 1'
+    );
     $stmtP->execute([$pendaftaran['id']]);
     $pembayaran = $stmtP->fetch();
 }
@@ -241,7 +246,7 @@ require __DIR__ . '/includes/header.php';
     padding: 30px 32px; flex-wrap: wrap;
 }
 .ppdb-hero__field-label { font-size: 13px; color: #C9D3C9; margin: 0 0 6px; }
-.ppdb-hero__id { font-size: 32px; margin: 0; line-height: 1.1; }
+.ppdb-hero__id { font-size: 32px; margin: 0; line-height: 1.1; color: #FFFF; }
 .ppdb-hero__student { margin: 10px 0 0; font-size: 15px; color: #DCE3D8; }
 .ppdb-hero__student strong { color: #fff; font-weight: 600; }
 
@@ -518,47 +523,101 @@ require __DIR__ . '/includes/header.php';
     <?php endif; ?>
 
     <!-- Aksi kontekstual -->
-    <?php if ($status === 'diterima' && (!$pembayaran || $pembayaran['status'] === 'ditolak')): ?>
-        <div class="ppdb-cta">
-            <svg class="icon" viewBox="0 0 24 24"><?= ppdb_icon('coin') ?></svg>
-            <h3>Upload Bukti Pembayaran</h3>
-            <p>Silakan upload bukti transfer daftar ulang agar admin bisa memverifikasi pembayaran Anda.</p>
-            <a class="ppdb-btn" href="pembayaran.php">Upload Sekarang</a>
-        </div>
-    <?php endif; ?>
 
     <?php if ($status === 'diterima'): ?>
-        <div class="ppdb-cta">
-            <svg class="icon" viewBox="0 0 24 24"><?= ppdb_icon('star') ?></svg>
-            <h3>Selamat, Anda diterima</h3>
-            <p>Silakan lanjutkan ke daftar ulang.</p>
-            <a class="ppdb-btn" href="daftar-ulang.php">Lakukan Daftar Ulang</a>
-        </div>
-    <?php endif; ?>
 
-    <?php if (in_array($status, ['draft', 'perlu_perbaikan'])): ?>
+        <?php if (!$pembayaran || $pembayaran['status'] === 'ditolak'): ?>
+
+            <div class="ppdb-cta">
+                <svg class="icon" viewBox="0 0 24 24">
+                    <?= ppdb_icon('coin') ?>
+                </svg>
+                <h3>Upload Bukti Pembayaran</h3>
+                <p>
+                    Silakan upload bukti transfer daftar ulang agar admin
+                    bisa memverifikasi pembayaran Anda.
+                </p>
+                <a class="ppdb-btn" href="pembayaran.php">
+                    Upload Sekarang
+                </a>
+            </div>
+
+        <?php elseif ($pembayaran['status'] === 'menunggu'): ?>
+
+            <div class="ppdb-cta">
+                <svg class="icon" viewBox="0 0 24 24">
+                    <?= ppdb_icon('clock') ?>
+                </svg>
+                <h3>Menunggu Konfirmasi Admin</h3>
+                <p>
+                    Bukti pembayaran berhasil dikirim.
+                    Silakan tunggu admin melakukan verifikasi pembayaran Anda.
+                </p>
+                <span class="ppdb-waiting">
+                    Menunggu Verifikasi
+                </span>
+            </div>
+
+        <?php elseif ($pembayaran['status'] === 'dikonfirmasi'): ?>
+
+            <div class="ppdb-cta">
+                <svg class="icon" viewBox="0 0 24 24">
+                    <?= ppdb_icon('star') ?>
+                </svg>
+                <h3>Selamat, Anda diterima</h3>
+                <p>
+                    Tekan tombol konfirmasi di bawah untuk menyelesaikan
+                    daftar ulang dan menjadi siswa terdaftar.
+                </p>
+                <a class="ppdb-btn" href="daftar-ulang.php">
+                    Konfirmasi Daftar Ulang
+                </a>
+            </div>
+
+        <?php endif; ?>
+
+    <?php elseif (in_array($status, ['draft', 'perlu_perbaikan'])): ?>
+
         <div class="ppdb-cta">
-            <svg class="icon" viewBox="0 0 24 24"><?= ppdb_icon('doc') ?></svg>
+            <svg class="icon" viewBox="0 0 24 24">
+                <?= ppdb_icon('doc') ?>
+            </svg>
             <h3>Kirim Pendaftaran</h3>
-            <p>Pastikan semua data dan dokumen sudah lengkap sebelum mengirim ke panitia.</p>
-            <a class="ppdb-btn" href="kirim-pendaftaran.php">Kirim ke Panitia</a>
+            <p>
+                Pastikan semua data dan dokumen sudah lengkap sebelum
+                mengirim ke panitia.
+            </p>
+            <a class="ppdb-btn" href="kirim-pendaftaran.php">
+                Kirim ke Panitia
+            </a>
         </div>
-    <?php endif; ?>
 
     <?php endif; ?>
 
     <!-- Pengumuman -->
     <?php if ($pengumuman): ?>
         <div class="ppdb-board">
-            <h2><svg class="icon" viewBox="0 0 24 24"><?= ppdb_icon('megaphone') ?></svg> Pengumuman Terbaru</h2>
+            <h2>
+                <svg class="icon" viewBox="0 0 24 24">
+                    <?= ppdb_icon('megaphone') ?>
+                </svg>
+                Pengumuman Terbaru
+            </h2>
+
             <?php foreach ($pengumuman as $pg): ?>
                 <div class="ppdb-board__item">
                     <h4><?= e($pg['judul']) ?></h4>
                     <p><?= nl2br(e($pg['isi'])) ?></p>
-                    <small class="ppdb-board__date"><?= date('d/m/Y', strtotime($pg['created_at'])) ?></small>
+                    <small class="ppdb-board__date">
+                        <?= date('d/m/Y', strtotime($pg['created_at'])) ?>
+                    </small>
                 </div>
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
+
+    <?php endif; ?>
+
 </div>
+
 <?php require __DIR__ . '/includes/footer.php'; ?>
