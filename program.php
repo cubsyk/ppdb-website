@@ -108,7 +108,8 @@ require __DIR__ . '/includes/header.php';
 
 .ppdb-program__intro {
     max-width: 680px;
-    margin-bottom: 27px;
+    margin: 0 auto 34px;
+    text-align: center;
 }
 
 .ppdb-program__intro-label {
@@ -132,12 +133,13 @@ require __DIR__ . '/includes/header.php';
     margin: 0;
 }
 
-/* ---------- Program Cards ---------- */
+/* ---------- Program Cards (2 Kolom Presisi di Tengah) ---------- */
 
 .ppdb-program__cards {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 390px));
+    justify-content: center;
+    gap: 22px;
 }
 
 .ppdb-program__card {
@@ -166,10 +168,6 @@ require __DIR__ . '/includes/header.php';
 
 .ppdb-program__card--b {
     border-top: 4px solid var(--amber);
-}
-
-.ppdb-program__card--daycare {
-    border-top: 4px solid var(--coral);
 }
 
 .ppdb-program__card-number {
@@ -202,11 +200,6 @@ require __DIR__ . '/includes/header.php';
 .ppdb-program__card--b .ppdb-program__age {
     background: var(--amber-soft);
     color: #8A5C0A;
-}
-
-.ppdb-program__card--daycare .ppdb-program__age {
-    background: var(--berry-soft);
-    color: var(--berry);
 }
 
 .ppdb-program__card p:last-child {
