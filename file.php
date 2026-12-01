@@ -1,48 +1,71 @@
 <?php
 declare(strict_types=1);
+
 require __DIR__ . '/includes/auth.php';
-$user = current_user();
-if (!$user) { http_response_code(403); exit('Forbidden'); }
+require_login();
 
-$f = trim($_GET['f'] ?? '');
-if ($f === '' || strpos($f, '..') !== false || !str_starts_with($f, 'uploads/')) {
-    http_response_code(400); exit('Invalid');
-}
-$abs = __DIR__ . '/' . $f;
-if (!file_exists($abs) || !is_file($abs)) { http_response_code(404); exit('Not found'); }
-$info = getimagesize($abs);
+$f = $_GET['f'] ?? '';
+$f = str_replace(['..', "\0"], '', $f);
+$f = ltrim($f, '/\\');
 
-if ($info === false) {
-    exit('File ditemukan, tetapi bukan gambar yang valid.');
+if ($f === '') {
+    http_response_code(400);
+    exit('Parameter file kosong.');
 }
 
-echo 'Format: ' . $info['mime'];
-exit;
+/* 1. Cek jika file fisik masih ada di disk */
+$candidates = [
+    __DIR__ . '/' . $f,
+    __DIR__ . '/uploads/' . basename($f),
+];
 
-// Admin boleh semua; orang_tua hanya milik sendiri
-if ($user['role'] !== 'admin') {
-    // Cek dokumen
-    $stmt = $pdo->prepare('SELECT d.id FROM dokumen d JOIN pendaftaran p ON p.id=d.pendaftaran_id WHERE d.path_file=? AND p.user_id=? LIMIT 1');
-    $stmt->execute([$f, $user['id']]);
-    $match = $stmt->fetch();
-    // Cek pembayaran
-    if (!$match) {
-        $stmt = $pdo->prepare('SELECT b.id FROM pembayaran b JOIN pendaftaran p ON p.id=b.pendaftaran_id WHERE b.bukti_file=? AND p.user_id=? LIMIT 1');
-        $stmt->execute([$f, $user['id']]);
-        $match = $stmt->fetch();
+foreach ($candidates as $path) {
+    if (is_file($path) && is_readable($path)) {
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $mime = match ($ext) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'png'         => 'image/png',
+            'webp'        => 'image/webp',
+            'pdf'         => 'application/pdf',
+            default       => mime_content_type($path) ?: 'application/octet-stream',
+        };
+        header('Content-Type: ' . $mime);
+        header('Content-Length: ' . filesize($path));
+        header('Cache-Control: private, max-age=3600');
+        readfile($path);
+        exit;
     }
-    if (!$match) { http_response_code(403); exit('Forbidden'); }
 }
 
-$ext = strtolower(pathinfo($abs, PATHINFO_EXTENSION));
-$mime = match($ext) {
-    'pdf' => 'application/pdf',
-    'jpg','jpeg' => 'image/jpeg',
-    'png' => 'image/png',
-    default => 'application/octet-stream',
-};
-header('Content-Type: ' . $mime);
-header('Content-Length: ' . filesize($abs));
-header('Content-Disposition: inline; filename="' . basename($abs) . '"');
-header('X-Content-Type-Options: nosniff');
-readfile($abs);
+/* 2. Fallback dari Database (Solusi permanen untuk Wasmer) */
+try {
+    $stmt = $pdo->prepare("SELECT file_data, mime_type, path_file FROM dokumen WHERE path_file = ? OR path_file LIKE ? LIMIT 1");
+    $stmt->execute([$f, '%' . basename($f)]);
+    $row = $stmt->fetch();
+
+    if (!$row || empty($row['file_data'])) {
+        $stmt2 = $pdo->prepare("SELECT file_data, mime_type, bukti_file AS path_file FROM pembayaran WHERE bukti_file = ? OR bukti_file LIKE ? LIMIT 1");
+        $stmt2->execute([$f, '%' . basename($f)]);
+        $row = $stmt2->fetch();
+    }
+
+    if ($row && !empty($row['file_data'])) {
+        $ext = strtolower(pathinfo((string)$row['path_file'], PATHINFO_EXTENSION));
+        $mime = !empty($row['mime_type']) ? $row['mime_type'] : match ($ext) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'png'         => 'image/png',
+            'webp'        => 'image/webp',
+            'pdf'         => 'application/pdf',
+            default       => 'application/octet-stream',
+        };
+        header('Content-Type: ' . $mime);
+        header('Content-Length: ' . strlen($row['file_data']));
+        readfile('data://application/octet-stream;base64,' . base64_encode($row['file_data']));
+        exit;
+    }
+} catch (Throwable $e) {
+    // Abaikan jika kolom belum ada
+}
+
+http_response_code(404);
+exit('File tidak ditemukan di server maupun database.');
