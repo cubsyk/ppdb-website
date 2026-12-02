@@ -3,7 +3,7 @@
 <style>
 /* =========================================================
    FOOTER
-   Full Width Warm PPDB Theme
+   Full Width Warm SPMB Theme
    ========================================================= */
 
 .ppdb-site-footer {
@@ -136,11 +136,11 @@
 
 
 /* =========================================================
-   INFORMASI PPDB (DI ATUR DI SINI UNTUK DESKTOP)
+   INFORMASI SPMB (DI ATUR DI SINI UNTUK DESKTOP)
    ========================================================= */
 
 .ppdb-footer-contact {
-    width: 215px;
+    width: 245px;
     max-width: 100%;
 
     margin-left: auto;
@@ -332,7 +332,7 @@
         line-height: 1.55;
     }
 
-    /* Card modern untuk Informasi PPDB */
+    /* Card modern untuk Informasi SPMB */
     .ppdb-footer-contact {
         width: 100%;
 
@@ -521,22 +521,22 @@
 
 
             <!-- =================================================
-                 INFORMASI PPDB
+                 INFORMASI SPMB
                  ================================================= -->
 
             <div class="ppdb-footer-contact">
 
                 <div class="ppdb-footer-heading">
-                    Informasi PPDB
+                    Informasi SPMB
                 </div>
 
 
                 <div class="ppdb-footer-contact-list">
 
 
-                    <!-- TELEPON -->
+                    <!-- WA BUNDA TIEN -->
 
-                    <a href="tel:0217869909" class="ppdb-footer-contact-item">
+                    <a href="https://wa.me/6281999498830" target="_blank" rel="noopener" class="ppdb-footer-contact-item">
 
                         <svg
                             viewBox="0 0 24 24"
@@ -566,7 +566,45 @@
 
 
                         <span>
-                            Telp: (021) 786 9909
+                            WA: 0819-9949-8830 (Bunda Tien)
+                        </span>
+
+                    </a>
+
+
+                    <!-- WA BUNDA NOEY -->
+
+                    <a href="https://wa.me/6282112936464" target="_blank" rel="noopener" class="ppdb-footer-contact-item">
+
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+
+                            <path
+                                d="M22 16.92v3a2 2 0 0 1-2.18 2
+                                19.79 19.79 0 0 1-8.63-3.07
+                                19.5 19.5 0 0 1-6-6
+                                19.79 19.79 0 0 1-3.07-8.67
+                                A2 2 0 0 1 4.11 2h3
+                                a2 2 0 0 1 2 1.72
+                                12.84 12.84 0 0 1 .7 2.81
+                                2 2 0 0 1-.45 2.11L8.09 9.91
+                                a16 16 0 0 0 6 6l1.27-1.27
+                                a2 2 0 0 1 2.11-.45
+                                12.84 12.84 0 0 1 2.81.7
+                                A2 2 0 0 1 22 16.92z"
+                            />
+
+                        </svg>
+
+
+                        <span>
+                            WA: 0821-1293-6464 (Bunda Noey)
                         </span>
 
                     </a>
@@ -574,7 +612,7 @@
 
                     <!-- EMAIL -->
 
-                    <a href="mailto:ppdb@tkharapanbunda.sch.id" class="ppdb-footer-contact-item">
+                    <a href="mailto:spmb@tkharapanbunda.sch.id" class="ppdb-footer-contact-item">
 
                         <svg
                             viewBox="0 0 24 24"
@@ -601,7 +639,7 @@
 
 
                         <span>
-                            ppdb@tkharapanbunda.sch.id
+                            spmb@tkharapanbunda.sch.id
                         </span>
 
                     </a>
@@ -653,7 +691,7 @@
                 </svg>
 
 
-                Portal PPDB TK Harapan Bunda
+                Portal SPMB TK Harapan Bunda
 
             </p>
 
