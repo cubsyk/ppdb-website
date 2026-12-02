@@ -39,20 +39,32 @@ require __DIR__ . '/includes/header.php';
 
 <style>
 /* ---------- Label Info Pembukaan (Gaya Stempel Kartu) ---------- */
+/* ---------- Info Pembukaan (Frosted Glass Editorial) ---------- */
 .ppdb-home__announcement {
-    display: inline-block;
-    background: #FBF7EF;
-    color: #2F4538;
-    border: 1px solid #E7DFCE;
-    border-left: 4px solid #E1552E;
-    padding: 8px 16px;
-    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    color: #F3F0E6;
+    padding: 6px 14px 6px 7px;
+    border-radius: 8px;
     font-size: 13px;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
+    font-weight: 500;
     margin: 0 0 18px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+}
+
+.ppdb-home__announcement-tag {
+    background: #E1552E;
+    color: #FFFFFF;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 5px;
 }
 
 .ppdb-home {
@@ -709,7 +721,8 @@ require __DIR__ . '/includes/header.php';
 
             <div class="ppdb-home__hero-content">
                 <div class="ppdb-home__announcement">
-                    Pembukaan SPMB TP. 27–28
+                    <span class="ppdb-home__announcement-tag">Info</span>
+                    <span>Pembukaan SPMB TP. 27–28 • Mulai Desember 2026</span>
                 </div>
 
                 <p class="ppdb-home__eyebrow">
