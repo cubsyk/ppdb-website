@@ -720,15 +720,11 @@ require __DIR__ . '/includes/header.php';
         <div class="container ppdb-home__hero-grid">
 
             <div class="ppdb-home__hero-content">
-                <div class="ppdb-home__hero-content">
                 <div class="ppdb-home__announcement">
                     <span class="ppdb-home__announcement-dot"></span>
                     <span>Info: Pembukaan SPMB TP. 27–28 (Mulai Desember 2026)</span>
                 </div>
 
-                <p class="ppdb-home__eyebrow">
-                    Sistem Penerimaan Murid Baru
-                </p>
                 <p class="ppdb-home__eyebrow">
                     Sistem Penerimaan Murid Baru
                 </p>
