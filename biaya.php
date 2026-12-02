@@ -1,12 +1,12 @@
 <?php
-$pageTitle = 'Biaya PPDB - TK Harapan Bunda';
+$pageTitle = 'Biaya SPMB - TK Harapan Bunda';
 $activePage = 'biaya';
 require __DIR__ . '/includes/header.php';
 ?>
 
 <style>
 /* =========================================================
-   PPDB FEE
+   SPMB FEE
    Tema: Rapor & Kartu Pelajar
    ========================================================= */
 
@@ -411,7 +411,7 @@ require __DIR__ . '/includes/header.php';
         <div class="container">
 
             <p class="ppdb-fee__eyebrow">
-                Informasi PPDB
+                Informasi SPMB
             </p>
 
             <h1>Rincian Biaya</h1>
@@ -438,7 +438,7 @@ require __DIR__ . '/includes/header.php';
             </h2>
 
             <p>
-                Berikut rincian biaya PPDB TK Harapan Bunda
+                Berikut rincian biaya SPMB TK Harapan Bunda
                 untuk membantu orang tua mempersiapkan kebutuhan
                 pendaftaran.
             </p>
@@ -550,7 +550,7 @@ require __DIR__ . '/includes/header.php';
 
                 <p>
                     Biaya dapat berubah sesuai kebijakan sekolah.
-                    Hubungi panitia PPDB untuk konfirmasi terbaru.
+                    Hubungi panitia SPMB untuk konfirmasi terbaru.
                 </p>
 
             </div>
@@ -566,12 +566,12 @@ require __DIR__ . '/includes/header.php';
 
                 <p>
                     Formulir pendaftaran dapat diisi secara online
-                    melalui website PPDB TK Harapan Bunda.
+                    melalui website SPMB TK Harapan Bunda.
                 </p>
             </div>
 
             <span class="ppdb-fee__cta-badge">
-                PPDB 2026/2027
+                SPMB 2027/2028
             </span>
 
         </div>
