@@ -1,5 +1,5 @@
 <?php
-$pageTitle = 'Beranda - PPDB TK Harapan Bunda';
+$pageTitle = 'Beranda - SPMB TK Harapan Bunda';
 $activePage = 'home';
 require __DIR__ . '/config/database.php';
 
@@ -11,10 +11,10 @@ try {
 }
 
 $jadwalPpbd = [
-    'tahun_ajaran' => $jadwalRaw['tahun_ajaran'] ?? '2026/2027',
-    'gelombang_1'  => $jadwalRaw['gelombang_1']  ?? '1 Jan - 30 Apr 2026',
-    'observasi'    => $jadwalRaw['observasi']    ?? '2 - 10 Mei 2026',
-    'pengumuman'   => $jadwalRaw['pengumuman']   ?? '15 Mei 2026',
+    'tahun_ajaran' => $jadwalRaw['tahun_ajaran'] ?? '2027/2028',
+    'gelombang_1'  => $jadwalRaw['gelombang_1']  ?? 'Desember 2026 - Juli 2027',
+    'observasi'    => $jadwalRaw['observasi']    ?? '5 Juli 2027',
+    'pengumuman'   => $jadwalRaw['pengumuman']   ?? '9 Juli 2027',
 ];
 
 $statsCount = 0;
@@ -108,7 +108,7 @@ require __DIR__ . '/includes/header.php';
     position: absolute;
     width: 260px;
     height: 260px;
-    border: 1px solid #DED5C2;
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 50%;
     right: -100px;
     top: -100px;
@@ -122,7 +122,7 @@ require __DIR__ . '/includes/header.php';
     position: absolute;
     width: 150px;
     height: 150px;
-    border: 1px solid #DED5C2;
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 50%;
     right: -45px;
     top: -45px;
@@ -255,11 +255,11 @@ require __DIR__ . '/includes/header.php';
     border-radius: 18px;
     padding: 28px;
     position: relative;
-    box-shadow: 0 18px 45px rgba(47, 69, 56, .16);
+    box-shadow: 0 18px 45px rgba(47, 69, 56, .22);
 }
 
 .ppdb-home__info::after {
-    content: 'PPDB';
+    content: 'SPMB';
     position: absolute;
     right: 18px;
     bottom: 8px;
@@ -559,10 +559,6 @@ require __DIR__ . '/includes/header.php';
         font-size: 32px;
     }
 
-    .ppdb-home__section {
-        padding: 48px 0;
-    }
-
     .ppdb-home__info {
         padding: 23px;
     }
@@ -684,7 +680,7 @@ require __DIR__ . '/includes/header.php';
 
     <!-- HERO -->
     <section class="ppdb-home__hero">
-        <!-- SLIDESHOW BACKGROUND (Ganti path foto sesuai folder gambar kamu) -->
+        <!-- SLIDESHOW BACKGROUND -->
         <div class="ppdb-home__bg-slides">
             <div class="ppdb-home__bg-slide is-active" style="background-image: url('assets/img/hero-1.jpg');"></div>
             <div class="ppdb-home__bg-slide" style="background-image: url('assets/img/hero-2.jpg');"></div>
@@ -696,7 +692,7 @@ require __DIR__ . '/includes/header.php';
 
             <div class="ppdb-home__hero-content">
                 <p class="ppdb-home__eyebrow">
-                    Penerimaan Peserta Didik Baru
+                    Sistem Penerimaan Murid Baru
                 </p>
 
                 <h1>
@@ -705,8 +701,8 @@ require __DIR__ . '/includes/header.php';
                 </h1>
 
                 <p class="ppdb-home__lead">
-                    Selamat datang di PPDB TK Harapan Bunda.
-                    Pendaftaran siswa baru untuk Kelompok A dan Kelompok B
+                    Selamat datang di SPMB TK Harapan Bunda.
+                    Pendaftaran murid baru untuk Kelompok A dan Kelompok B
                     tahun ajaran <?= htmlspecialchars($jadwalPpbd['tahun_ajaran'], ENT_QUOTES, 'UTF-8'); ?> sudah dibuka.
                 </p>
 
@@ -727,18 +723,18 @@ require __DIR__ . '/includes/header.php';
                 </div>
             </div>
 
-            <!-- INFO PPDB -->
+            <!-- INFO SPMB -->
             <div class="ppdb-home__info" data-reveal="right">
 
                 <p class="ppdb-home__info-label">
                     Informasi pendaftaran
                 </p>
 
-                <h2>PPDB <?= htmlspecialchars($jadwalPpbd['tahun_ajaran'], ENT_QUOTES, 'UTF-8'); ?></h2>
+                <h2>SPMB <?= htmlspecialchars($jadwalPpbd['tahun_ajaran'], ENT_QUOTES, 'UTF-8'); ?></h2>
 
                 <ul class="ppdb-home__schedule">
                     <li>
-                        <span>Gelombang 1</span>
+                        <span>Pendaftaran</span>
                         <strong><?= htmlspecialchars($jadwalPpbd['gelombang_1'], ENT_QUOTES, 'UTF-8'); ?></strong>
                     </li>
 
@@ -851,7 +847,7 @@ require __DIR__ . '/includes/header.php';
                 <h2>Siap memulai pendaftaran?</h2>
 
                 <p>
-                    Lengkapi data calon siswa dan ikuti proses PPDB
+                    Lengkapi data calon siswa dan ikuti proses SPMB
                     TK Harapan Bunda secara online.
                 </p>
             </div>
