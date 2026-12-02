@@ -5,7 +5,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
-$pageTitle = $pageTitle ?? 'PPDB TK Harapan Bunda';
+$pageTitle = $pageTitle ?? 'SPMB TK Harapan Bunda';
 $activePage = $activePage ?? '';
 $currentUser = $_SESSION['user'] ?? null;
 
@@ -30,7 +30,7 @@ $base = $cssBase ?? '';
 
     <meta
         name="description"
-        content="PPDB Online TK Harapan Bunda"
+        content="SPMB Online TK Harapan Bunda"
     >
 
     <!-- Google Fonts -->
@@ -63,7 +63,7 @@ $base = $cssBase ?? '';
                 <span class="ppdb-topbar-dot"></span>
 
                 <span>
-                    PPDB Tahun Ajaran 2026/2027
+                    SPMB Tahun Ajaran 2027/2028
                 </span>
 
             </div>
@@ -93,7 +93,7 @@ $base = $cssBase ?? '';
                 </svg>
 
                 <span>
-                    Telp: (021) 786 9909
+                    WA: 0819-9949-8830 (Bunda Tien) / 0821-1293-6464 (Bunda Noey)
                 </span>
 
             </div>
