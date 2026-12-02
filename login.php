@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 require __DIR__ . '/includes/auth.php';
 
-$pageTitle = 'Login - TK Harapan Bunda';
-$activePage = 'daftar';
+$pageTitle = 'Login - SPMB TK Harapan Bunda';
+$activePage = 'login';
 $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -414,7 +414,7 @@ require __DIR__ . '/includes/header.php';
                             <path d="M8 16h5"/>
                         </svg>
 
-                        Portal PPDB
+                        Portal SPMB
 
                     </div>
 
@@ -422,7 +422,7 @@ require __DIR__ . '/includes/header.php';
 
                     <p class="ppdb-login-info-description">
                         Masuk ke akun Anda untuk melanjutkan proses
-                        pendaftaran peserta didik baru di TK Harapan Bunda.
+                        pendaftaran murid baru di TK Harapan Bunda.
                     </p>
 
                     <ul class="ppdb-login-info-list">
@@ -463,7 +463,7 @@ require __DIR__ . '/includes/header.php';
                                     <path d="m5 12 4 4L19 6"/>
                                 </svg>
                             </span>
-                            Lihat informasi dan pengumuman PPDB.
+                            Lihat informasi dan pengumuman SPMB.
                         </li>
 
                     </ul>
