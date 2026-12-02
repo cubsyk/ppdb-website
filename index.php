@@ -69,6 +69,40 @@ require __DIR__ . '/includes/header.php';
     align-items: center;
 }
 
+/* ---------- Background Slideshow ---------- */
+.ppdb-home__bg-slides {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.ppdb-home__bg-slide {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    opacity: 0;
+    transition: opacity 1.5s ease-in-out;
+}
+
+.ppdb-home__bg-slide.is-active {
+    opacity: 1;
+}
+
+.ppdb-home__bg-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        90deg,
+        rgba(22, 34, 27, 0.78) 0%,
+        rgba(22, 34, 27, 0.48) 55%,
+        rgba(22, 34, 27, 0.25) 100%
+    );
+}
+
 .ppdb-home__hero::before {
     content: '';
     position: absolute;
@@ -80,6 +114,7 @@ require __DIR__ . '/includes/header.php';
     top: -100px;
     opacity: .7;
     pointer-events: none;
+    z-index: 1;
 }
 
 .ppdb-home__hero::after {
@@ -93,6 +128,7 @@ require __DIR__ . '/includes/header.php';
     top: -45px;
     opacity: .7;
     pointer-events: none;
+    z-index: 1;
 }
 
 .ppdb-home__hero-grid {
@@ -101,7 +137,7 @@ require __DIR__ . '/includes/header.php';
     gap: 56px;
     align-items: center;
     position: relative;
-    z-index: 1;
+    z-index: 2;
     width: min(1120px, calc(100% - 48px));
     margin: 0 auto;
 }
@@ -110,7 +146,7 @@ require __DIR__ . '/includes/header.php';
     display: inline-flex;
     align-items: center;
     gap: 9px;
-    color: #3F7E52;
+    color: #A8E6B8;
     font-size: 13px;
     font-weight: 700;
     letter-spacing: .08em;
@@ -127,22 +163,24 @@ require __DIR__ . '/includes/header.php';
 }
 
 .ppdb-home__hero h1 {
-    color: #2F4538;
+    color: #FFFFFF;
     font-size: clamp(38px, 5vw, 64px);
     line-height: 1.06;
     max-width: 760px;
     margin: 0 0 20px;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.25);
 }
 
 .ppdb-home__hero h1 span {
-    color: #E1552E;
+    color: #FF7A54;
 }
 
 .ppdb-home__lead {
     max-width: 650px;
-    color: #6B7060;
+    color: #F2F4EE;
     font-size: 16px;
     margin: 0 0 28px;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.3);
 }
 
 /* ---------- Buttons ---------- */
@@ -197,14 +235,16 @@ require __DIR__ . '/includes/header.php';
 }
 
 .ppdb-home__btn--outline {
-    background: transparent;
-    color: #2F4538;
-    border: 1.5px solid #E7DFCE;
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    border: 1.5px solid rgba(255, 255, 255, 0.65);
+    backdrop-filter: blur(4px);
 }
 
 .ppdb-home__btn--outline:hover {
     box-shadow: none;
-    background: #fff;
+    background: #FFFFFF;
+    color: #2F4538;
 }
 
 /* ---------- Info Card ---------- */
@@ -215,7 +255,7 @@ require __DIR__ . '/includes/header.php';
     border-radius: 18px;
     padding: 28px;
     position: relative;
-    box-shadow: 0 18px 45px rgba(47, 69, 56, .12);
+    box-shadow: 0 18px 45px rgba(47, 69, 56, .16);
 }
 
 .ppdb-home__info::after {
@@ -306,6 +346,8 @@ require __DIR__ . '/includes/header.php';
 /* ---------- Section ---------- */
 
 .ppdb-home__section {
+    width: min(1120px, calc(100% - 40px));
+    margin: 0 auto;
     padding: 68px 0;
 }
 
@@ -481,12 +523,12 @@ require __DIR__ . '/includes/header.php';
 
 @media (max-width: 800px) {
     .ppdb-home__hero {
-        padding: 50px 0;
+        padding: 44px 0;
     }
 
     .ppdb-home__hero-grid {
-        grid-template-columns: 1fr;
-        gap: 30px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 28px;
     }
 
     .ppdb-home__features {
@@ -500,8 +542,21 @@ require __DIR__ . '/includes/header.php';
 }
 
 @media (max-width: 520px) {
+    .ppdb-home__hero {
+        padding: 36px 0;
+    }
+
+    .ppdb-home__hero-grid {
+        width: calc(100% - 36px);
+    }
+
+    .ppdb-home__section {
+        width: calc(100% - 36px);
+        padding: 48px 0;
+    }
+
     .ppdb-home__hero h1 {
-        font-size: 36px;
+        font-size: 32px;
     }
 
     .ppdb-home__section {
@@ -629,6 +684,14 @@ require __DIR__ . '/includes/header.php';
 
     <!-- HERO -->
     <section class="ppdb-home__hero">
+        <!-- SLIDESHOW BACKGROUND (Ganti path foto sesuai folder gambar kamu) -->
+        <div class="ppdb-home__bg-slides">
+            <div class="ppdb-home__bg-slide is-active" style="background-image: url('assets/img/hero-1.jpg');"></div>
+            <div class="ppdb-home__bg-slide" style="background-image: url('assets/img/hero-2.jpg');"></div>
+            <div class="ppdb-home__bg-slide" style="background-image: url('assets/img/hero-3.jpg');"></div>
+            <div class="ppdb-home__bg-overlay"></div>
+        </div>
+
         <div class="container ppdb-home__hero-grid">
 
             <div class="ppdb-home__hero-content">
@@ -811,6 +874,17 @@ require __DIR__ . '/includes/header.php';
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    // Auto-fade background hero setiap 5 detik
+    const bgSlides = document.querySelectorAll('.ppdb-home__bg-slide');
+    if (bgSlides.length > 1) {
+        let currentSlide = 0;
+        setInterval(() => {
+            bgSlides[currentSlide].classList.remove('is-active');
+            currentSlide = (currentSlide + 1) % bgSlides.length;
+            bgSlides[currentSlide].classList.add('is-active');
+        }, 5000);
+    }
+
     const revealItems = document.querySelectorAll('.ppdb-home [data-reveal]');
 
     if (!('IntersectionObserver' in window)) {
