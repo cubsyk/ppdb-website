@@ -6,7 +6,7 @@ require __DIR__ . '/includes/header.php';
 
 <style>
 /* =========================================================
-   PPDB PROGRAM
+   SPMB PROGRAM
    Tema: Rapor & Kartu Pelajar
    ========================================================= */
 
@@ -608,7 +608,7 @@ require __DIR__ . '/includes/header.php';
                 </div>
 
                 <span class="ppdb-program__closing-badge">
-                    Program 2026/2027
+                    Program 2027/2028
                 </span>
 
             </div>
