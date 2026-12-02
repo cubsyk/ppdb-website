@@ -1,12 +1,12 @@
 <?php
-$pageTitle = 'Jadwal PPDB - TK Harapan Bunda';
+$pageTitle = 'Jadwal SPMB - TK Harapan Bunda';
 $activePage = 'jadwal';
 require __DIR__ . '/includes/header.php';
 ?>
 
 <style>
 /* =========================================================
-   PPDB SCHEDULE
+   SPMB SCHEDULE
    Tema: Rapor & Kartu Pelajar
    ========================================================= */
 
@@ -51,7 +51,7 @@ require __DIR__ . '/includes/header.php';
 }
 
 .ppdb-schedule__header::after {
-    content: '2026';
+    content: '2027';
     position: absolute;
     right: 15px;
     bottom: -30px;
@@ -203,12 +203,6 @@ require __DIR__ . '/includes/header.php';
 .ppdb-schedule__item:nth-child(3) .ppdb-schedule__dot {
     background: var(--coral);
     border-color: var(--coral);
-    color: #fff;
-}
-
-.ppdb-schedule__item:nth-child(4) .ppdb-schedule__dot {
-    background: var(--chalk);
-    border-color: var(--chalk);
     color: #fff;
 }
 
@@ -385,10 +379,10 @@ require __DIR__ . '/includes/header.php';
         <div class="container">
 
             <p class="ppdb-schedule__eyebrow">
-                Penerimaan Peserta Didik Baru
+                Sistem Penerimaan Murid Baru
             </p>
 
-            <h1>Jadwal PPDB</h1>
+            <h1>Jadwal SPMB</h1>
 
             <p>
                 Ikuti setiap tahap pendaftaran agar proses berjalan
@@ -409,12 +403,12 @@ require __DIR__ . '/includes/header.php';
             </p>
 
             <h2>
-                Dari formulir hingga daftar ulang.
+                Dari formulir hingga pengumuman hasil.
             </h2>
 
             <p>
-                Berikut tahapan penting PPDB TK Harapan Bunda
-                tahun ajaran 2026/2027.
+                Berikut tahapan penting SPMB TK Harapan Bunda
+                tahun ajaran 2027/2028.
             </p>
 
         </div>
@@ -426,8 +420,8 @@ require __DIR__ . '/includes/header.php';
             <div class="ppdb-schedule__item">
 
                 <div class="ppdb-schedule__date">
-                    1 Jan -<br>
-                    30 Apr 2026
+                    Des 2026 -<br>
+                    Jul 2027
                 </div>
 
                 <div class="ppdb-schedule__dot">
@@ -439,9 +433,8 @@ require __DIR__ . '/includes/header.php';
                     <h3>Pendaftaran Online</h3>
 
                     <p>
-                        Pendaftaran online gelombang 1 dibuka.
-                        Isi formulir calon siswa dan lengkapi data
-                        yang diperlukan.
+                        Pendaftaran mulai dibuka Desember 2026 sampai Juli 2027.
+                        Isi formulir calon murid dan lengkapi berkas yang diperlukan.
                     </p>
 
                 </div>
@@ -453,8 +446,8 @@ require __DIR__ . '/includes/header.php';
             <div class="ppdb-schedule__item">
 
                 <div class="ppdb-schedule__date">
-                    2 - 10<br>
-                    Mei 2026
+                    5 Juli<br>
+                    2027
                 </div>
 
                 <div class="ppdb-schedule__dot">
@@ -463,10 +456,10 @@ require __DIR__ . '/includes/header.php';
 
                 <div class="ppdb-schedule__card">
 
-                    <h3>Observasi & Wawancara</h3>
+                    <h3>Observasi</h3>
 
                     <p>
-                        Observasi anak dan wawancara bersama orang tua
+                        Observasi anak dan pertemuan bersama orang tua
                         sebagai bagian dari proses penerimaan.
                     </p>
 
@@ -479,8 +472,8 @@ require __DIR__ . '/includes/header.php';
             <div class="ppdb-schedule__item">
 
                 <div class="ppdb-schedule__date">
-                    15 Mei<br>
-                    2026
+                    9 Juli<br>
+                    2027
                 </div>
 
                 <div class="ppdb-schedule__dot">
@@ -489,37 +482,11 @@ require __DIR__ . '/includes/header.php';
 
                 <div class="ppdb-schedule__card">
 
-                    <h3>Pengumuman Hasil</h3>
+                    <h3>Pengumuman</h3>
 
                     <p>
-                        Hasil penerimaan peserta didik baru
-                        diumumkan pada tanggal yang telah ditentukan.
-                    </p>
-
-                </div>
-
-            </div>
-
-
-            <!-- 04 -->
-            <div class="ppdb-schedule__item">
-
-                <div class="ppdb-schedule__date">
-                    16 - 31<br>
-                    Mei 2026
-                </div>
-
-                <div class="ppdb-schedule__dot">
-                    04
-                </div>
-
-                <div class="ppdb-schedule__card">
-
-                    <h3>Daftar Ulang</h3>
-
-                    <p>
-                        Peserta yang diterima melakukan daftar ulang
-                        dan pengukuran seragam.
+                        Hasil penerimaan murid baru diumumkan
+                        pada tanggal yang telah ditentukan.
                     </p>
 
                 </div>
@@ -542,7 +509,7 @@ require __DIR__ . '/includes/header.php';
             </div>
 
             <span class="ppdb-schedule__badge">
-                Tahun Ajaran 2026/2027
+                Tahun Ajaran 2027/2028
             </span>
 
         </div>
@@ -557,7 +524,7 @@ require __DIR__ . '/includes/header.php';
                 <strong>Perhatian</strong>
 
                 <p>
-                    Jadwal di atas merupakan jadwal PPDB yang tercantum
+                    Jadwal di atas merupakan jadwal SPMB yang tercantum
                     pada informasi sekolah. Simpan halaman ini sebagai
                     pengingat setiap tahapan pendaftaran.
                 </p>
