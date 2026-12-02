@@ -10,7 +10,7 @@ try {
     $cfgRaw = $pdo->query("SELECT kunci, nilai FROM pengaturan_ppdb")->fetchAll(PDO::FETCH_KEY_PAIR);
 } catch (Throwable $e) {}
 
-$tahunAktif = $cfgRaw['tahun_ajaran'] ?? '2026/2027';
+$tahunAktif = $cfgRaw['tahun_ajaran'] ?? '2027/2028';
 $kuotaMax   = (int)($cfgRaw['kuota'] ?? 0);
 
 if ($kuotaMax > 0) {
@@ -19,7 +19,7 @@ if ($kuotaMax > 0) {
     $jumlahTerisi = (int)$stmt->fetchColumn();
 
     if ($jumlahTerisi >= $kuotaMax) {
-        $_SESSION['flash_success'] = "Mohon maaf, kuota pendaftaran PPDB tahun ajaran {$tahunAktif} sudah penuh ({$kuotaMax} siswa). Mohon menunggu apabila terdapat penambahan kuota dari pihak sekolah.";
+        $_SESSION['flash_success'] = "Mohon maaf, kuota pendaftaran SPMB tahun ajaran {$tahunAktif} sudah penuh ({$kuotaMax} siswa).";
         header('Location: index.php');
         exit;
     }
