@@ -6,7 +6,7 @@ require __DIR__ . '/includes/header.php';
 
 <style>
 /* =========================================================
-   PPDB PROFILE
+   SPMB PROFILE
    Tema: Rapor & Kartu Pelajar
    ========================================================= */
 
@@ -208,6 +208,18 @@ require __DIR__ . '/includes/header.php';
     font-size: 13px;
     font-weight: 500;
     overflow-wrap: anywhere;
+    line-height: 1.6;
+}
+
+.ppdb-profile__wa-link {
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    transition: color .2s ease;
+}
+
+.ppdb-profile__wa-link:hover {
+    color: #A8E6B8;
 }
 
 /* ---------- Vision Mission ---------- */
@@ -470,17 +482,24 @@ require __DIR__ . '/includes/header.php';
 
                     <div class="ppdb-profile__detail">
                         <span>Alamat</span>
-                        <strong>Jl. Melati No. 10, Indonesia</strong>
+                        <strong>Jl. H. Misan I No.7 RT.02/04 Kukusan, Beji Depok 164225</strong>
                     </div>
 
                     <div class="ppdb-profile__detail">
-                        <span>Kontak</span>
-                        <strong>0812-3456-7890</strong>
+                        <span>Kontak WA</span>
+                        <strong>
+                            <a class="ppdb-profile__wa-link" href="https://wa.me/6281999498830" target="_blank" rel="noopener">
+                                0819-9949-8830 (Bunda Tien)
+                            </a><br>
+                            <a class="ppdb-profile__wa-link" href="https://wa.me/6282112936464" target="_blank" rel="noopener">
+                                0821-1293-6464 (Bunda Noey)
+                            </a>
+                        </strong>
                     </div>
 
                     <div class="ppdb-profile__detail">
                         <span>Email</span>
-                        <strong>ppdb@tkharapanbunda.sch.id</strong>
+                        <strong>spmb@tkharapanbunda.sch.id</strong>
                     </div>
 
                 </div>
