@@ -726,7 +726,7 @@ require __DIR__ . '/includes/header.php';
                 </div>
 
                 <p class="ppdb-home__eyebrow">
-                    Sistem Penerimaan Murid Baru
+                    Penerimaan Peserta Didik Baru
                 </p>
 
                 <h1>
